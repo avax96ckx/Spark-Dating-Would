@@ -1,0 +1,252 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Mail, Lock, ArrowRight, Eye, EyeOff, Flame, Calendar, Shield } from "lucide-react";
+import { authService } from "@/lib/auth";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
+
+type Step = "age" | "email" | "otp" | "profile";
+
+export default function Register() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+  const [step, setStep] = useState<Step>("age");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [dob, setDob] = useState("");
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const confirmAge = () => {
+    if (!dob) return toast.error("Please enter your date of birth");
+    const birthDate = new Date(dob);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+    if (age < 18) {
+      toast.error("You must be 18 or older to use Spark Dating");
+      return;
+    }
+    setStep("email");
+  };
+
+  const sendOtp = async () => {
+    if (!email.trim()) return toast.error("Please enter your email");
+    setLoading(true);
+    try {
+      await authService.sendOtp(email);
+      toast.success("Verification code sent to your email!");
+      setStep("otp");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to send code");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyOtp = () => {
+    if (otp.length < 4) return toast.error("Please enter the 4-digit code");
+    setStep("profile");
+  };
+
+  const createAccount = async () => {
+    if (!username.trim()) return toast.error("Please enter a username");
+    if (password.length < 6) return toast.error("Password must be at least 6 characters");
+    setLoading(true);
+    try {
+      const user = await authService.verifyOtpAndSetPassword(email, otp, password, username);
+      login(user);
+      navigate("/onboarding");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Registration failed");
+      setLoading(false);
+    }
+  };
+
+  const STEPS = ["age", "email", "otp", "profile"] as Step[];
+  const stepIndex = STEPS.indexOf(step);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400">
+      {/* Branding */}
+      <div className="flex-1 flex flex-col items-center justify-center px-6 pt-14 pb-6">
+        <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mb-4 shadow-lg backdrop-blur-sm">
+          <Flame size={32} className="text-white" />
+        </div>
+        <h1 className="text-4xl font-black text-white mb-1">Spark Dating</h1>
+        <p className="text-white/80 text-sm text-center max-w-xs">
+          Serious Relationships. Real People. Global Connections.
+        </p>
+      </div>
+
+      {/* Card */}
+      <div className="bg-white rounded-t-3xl px-6 pt-6 pb-10 shadow-2xl">
+        {/* Step progress */}
+        <div className="flex items-center justify-center gap-2 mb-6">
+          {STEPS.map((s, i) => (
+            <div key={s} className="flex items-center gap-2">
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                step === s ? "gradient-brand text-white shadow-md scale-110" :
+                stepIndex > i ? "bg-green-100 text-green-600" : "bg-gray-100 text-gray-400"
+              }`}>
+                {stepIndex > i ? "✓" : i + 1}
+              </div>
+              {i < 3 && <div className={`w-6 h-0.5 rounded ${stepIndex > i ? "bg-green-300" : "bg-gray-200"}`} />}
+            </div>
+          ))}
+        </div>
+
+        {/* Age verification */}
+        {step === "age" && (
+          <div className="space-y-5">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <Shield size={18} className="text-purple-600" />
+                <h2 className="text-xl font-black text-gray-900">Age Verification</h2>
+              </div>
+              <p className="text-sm text-gray-400">Spark Dating is for adults 18 and older only.</p>
+            </div>
+
+            <div className="bg-purple-50 border border-purple-100 rounded-2xl p-4">
+              <p className="text-xs text-purple-700 font-medium mb-3">Your date of birth is required to verify your age. It won't be shown on your profile.</p>
+              <div className="relative">
+                <Calendar size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="date"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                  max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split("T")[0]}
+                  className="w-full pl-11 pr-4 py-3.5 bg-white rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors text-sm"
+                />
+              </div>
+            </div>
+
+            <button
+              onClick={confirmAge}
+              className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity"
+            >
+              I'm 18 or older
+              <ArrowRight size={18} />
+            </button>
+
+            <p className="text-xs text-gray-400 text-center">
+              By continuing you agree to our Terms of Service and confirm you are 18+
+            </p>
+          </div>
+        )}
+
+        {/* Email step */}
+        {step === "email" && (
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-xl font-black text-gray-900 mb-1">What's your email?</h2>
+              <p className="text-sm text-gray-400">We'll send a verification code to confirm it's you.</p>
+            </div>
+            <div className="relative">
+              <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && sendOtp()}
+                placeholder="your@email.com"
+                className="w-full pl-11 pr-4 py-3.5 bg-gray-50 rounded-2xl text-gray-900 placeholder-gray-400 outline-none border-2 border-transparent focus:border-purple-400 transition-colors text-sm"
+                autoComplete="email"
+              />
+            </div>
+            <button
+              onClick={sendOtp}
+              disabled={loading}
+              className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60"
+            >
+              {loading ? "Sending..." : "Send Code"} <ArrowRight size={18} />
+            </button>
+          </div>
+        )}
+
+        {/* OTP step */}
+        {step === "otp" && (
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-xl font-black text-gray-900 mb-1">Enter the code</h2>
+              <p className="text-sm text-gray-400">
+                Sent to <span className="font-medium text-gray-700">{email}</span>
+              </p>
+            </div>
+            <input
+              type="text"
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              placeholder="0 0 0 0"
+              className="w-full text-center text-3xl font-black tracking-[0.5em] py-4 bg-gray-50 rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors"
+              maxLength={4}
+            />
+            <button
+              onClick={verifyOtp}
+              disabled={otp.length < 4}
+              className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60"
+            >
+              Verify Code <ArrowRight size={18} />
+            </button>
+            <button onClick={() => setStep("email")} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors py-2">
+              ← Change email
+            </button>
+          </div>
+        )}
+
+        {/* Profile step */}
+        {step === "profile" && (
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-xl font-black text-gray-900 mb-1">Set up your profile</h2>
+              <p className="text-sm text-gray-400">Choose a username and secure password.</p>
+            </div>
+            <div className="relative">
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Username (visible to others)"
+                className="w-full px-4 py-3.5 bg-gray-50 rounded-2xl text-gray-900 placeholder-gray-400 outline-none border-2 border-transparent focus:border-purple-400 transition-colors text-sm"
+              />
+            </div>
+            <div className="relative">
+              <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && createAccount()}
+                placeholder="Password (min 6 chars)"
+                className="w-full pl-11 pr-11 py-3.5 bg-gray-50 rounded-2xl text-gray-900 placeholder-gray-400 outline-none border-2 border-transparent focus:border-purple-400 transition-colors text-sm"
+              />
+              <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400">
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            <button
+              onClick={createAccount}
+              disabled={loading}
+              className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60"
+            >
+              {loading ? "Creating account..." : "Create Account 🎉"}
+            </button>
+          </div>
+        )}
+
+        <div className="mt-5 text-center">
+          <p className="text-sm text-gray-400">
+            Already have an account?{" "}
+            <button onClick={() => navigate("/login")} className="font-semibold text-purple-600 hover:text-purple-700 transition-colors">
+              Sign in
+            </button>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

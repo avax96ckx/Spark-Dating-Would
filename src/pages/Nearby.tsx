@@ -1,0 +1,247 @@
+import { useState, useEffect, useCallback } from "react";
+import { MapPin, Heart, BadgeCheck, Globe, Filter } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/contexts/AuthContext";
+import { fetchDiscoveryProfiles, recordSwipe } from "@/lib/discovery";
+import type { Profile, DiscoveryFilters } from "@/types";
+import { COUNTRIES } from "@/constants/countries";
+import { toast } from "sonner";
+
+const PLACEHOLDER_PHOTOS = [
+  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&q=80",
+  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=400&q=80",
+  "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80",
+  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80",
+  "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&q=80",
+  "https://images.unsplash.com/photo-1488161628813-04466f872be2?w=400&q=80",
+];
+
+function getPhoto(p: Profile, idx: number): string {
+  return p.photos?.[0] || PLACEHOLDER_PHOTOS[idx % PLACEHOLDER_PHOTOS.length];
+}
+
+const MODES = [
+  { value: "worldwide", label: "🌐 Global", desc: "Everyone" },
+  { value: "africa", label: "🌍 Africa", desc: "Pan-African" },
+  { value: "country", label: "🏠 Country", desc: "Same country" },
+  { value: "nearby", label: "📍 Local", desc: "Near you" },
+] as const;
+
+export default function Nearby() {
+  const { user } = useAuth();
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [liked, setLiked] = useState<Set<string>>(new Set());
+  const [mode, setMode] = useState<DiscoveryFilters["discoveryMode"]>("worldwide");
+  const [selectedCountry, setSelectedCountry] = useState("");
+  const [showFilter, setShowFilter] = useState(false);
+
+  const loadProfiles = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    const filters: DiscoveryFilters = {
+      ageMin: 18, ageMax: 99, distance: 10000, country: selectedCountry,
+      discoveryMode: mode, gender: "everyone", relationshipGoal: "", verifiedOnly: false,
+    };
+    const result = await fetchDiscoveryProfiles(user.id, filters, 0, 24);
+    const withPhotos = result.map((p, i) => ({
+      ...p,
+      photos: p.photos.length > 0 ? p.photos : [PLACEHOLDER_PHOTOS[i % PLACEHOLDER_PHOTOS.length]],
+    }));
+    setProfiles(withPhotos);
+    setLoading(false);
+  }, [user, mode, selectedCountry]);
+
+  useEffect(() => { loadProfiles(); }, [loadProfiles]);
+
+  const handleLike = async (profile: Profile, idx: number) => {
+    const key = profile.id;
+    if (!user) return;
+    const newLiked = new Set(liked);
+    if (newLiked.has(key)) {
+      newLiked.delete(key);
+      setLiked(newLiked);
+    } else {
+      newLiked.add(key);
+      setLiked(newLiked);
+      const { matched } = await recordSwipe(user.id, profile.id, "right");
+      if (matched) {
+        toast.success(`🎉 Matched with ${profile.name}!`, { duration: 3000 });
+      } else {
+        toast.success(`Liked ${profile.name}!`, { duration: 1500 });
+      }
+    }
+  };
+
+  const modeLabel = MODES.find((m) => m.value === mode)?.label || "Global";
+  const countryObj = COUNTRIES.find((c) => c.code === selectedCountry);
+
+  return (
+    <div className="flex flex-col h-full bg-gray-50">
+      {/* Header */}
+      <header className="px-5 pt-12 pb-3 bg-white shadow-sm">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h1 className="text-2xl font-black text-gray-900 flex items-center gap-2">
+              <Globe size={22} className="text-purple-600" />
+              Explore
+            </h1>
+            <p className="text-sm text-gray-400">
+              {loading ? "Loading..." : `${profiles.length} profiles`}
+              {countryObj ? ` · ${countryObj.flag} ${countryObj.name}` : ` · ${MODES.find((m2) => m2.value === mode)?.desc}`}
+            </p>
+          </div>
+          <button
+            onClick={() => setShowFilter(!showFilter)}
+            className="flex items-center gap-1.5 px-3 py-2 bg-purple-50 text-purple-700 rounded-xl text-sm font-medium hover:bg-purple-100 transition-colors"
+          >
+            <Filter size={14} />
+            Filter
+          </button>
+        </div>
+
+        {/* Mode tabs */}
+        <div className="flex gap-2 overflow-x-auto no-scrollbar">
+          {MODES.map((m) => (
+            <button
+              key={m.value}
+              onClick={() => setMode(m.value)}
+              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                mode === m.value
+                  ? "gradient-brand text-white shadow-sm"
+                  : "bg-white text-gray-500 border border-gray-200"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Country filter when mode is country/worldwide */}
+        {showFilter && (
+          <div className="mt-3 bg-gray-50 rounded-2xl p-3 border border-gray-100">
+            <p className="text-xs text-gray-500 font-medium mb-2">Filter by Country</p>
+            <select
+              value={selectedCountry}
+              onChange={(e) => setSelectedCountry(e.target.value)}
+              className="w-full px-3 py-2 bg-white rounded-xl text-sm text-gray-700 outline-none border border-gray-200"
+            >
+              <option value="">All Countries</option>
+              {Object.entries(
+                COUNTRIES.reduce<Record<string, typeof COUNTRIES>>((acc, c) => {
+                  if (!acc[c.region]) acc[c.region] = [];
+                  acc[c.region].push(c);
+                  return acc;
+                }, {})
+              ).map(([region, countries]) => (
+                <optgroup key={region} label={region}>
+                  {countries.map((c) => (
+                    <option key={c.code} value={c.code}>{c.flag} {c.name}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+        )}
+      </header>
+
+      {/* Grid */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 no-scrollbar pb-20">
+        {loading ? (
+          <div className="grid grid-cols-2 gap-3">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 animate-pulse">
+                <div className="h-44 bg-gray-100" />
+                <div className="p-3">
+                  <div className="h-3 bg-gray-100 rounded w-2/3 mb-2" />
+                  <div className="h-2.5 bg-gray-100 rounded w-1/2" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : profiles.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-64 text-center">
+            <Globe size={48} className="text-gray-200 mb-4" />
+            <p className="text-gray-500 text-sm mb-3">No profiles found.</p>
+            <button onClick={() => setMode("worldwide")} className="gradient-brand text-white px-5 py-2.5 rounded-xl text-sm font-semibold">
+              Try Worldwide
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {profiles.map((profile, idx) => (
+              <div
+                key={profile.id}
+                className="relative bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 group"
+              >
+                <div className="relative h-44">
+                  <img
+                    src={getPhoto(profile, idx)}
+                    alt={profile.name}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <div className="gradient-card-overlay absolute inset-0" />
+
+                  <button
+                    onClick={() => handleLike(profile, idx)}
+                    className="absolute top-2 right-2 w-9 h-9 bg-white/90 rounded-full flex items-center justify-center shadow-md hover:scale-110 transition-transform active:scale-95"
+                    aria-label="Like"
+                  >
+                    <Heart
+                      size={16}
+                      className={`transition-colors ${liked.has(profile.id) ? "text-pink-500 fill-pink-500" : "text-gray-400"}`}
+                      strokeWidth={2}
+                    />
+                  </button>
+
+                  {/* Country flag */}
+                  {profile.country && (
+                    <div className="absolute top-2 left-2 bg-black/40 backdrop-blur-sm rounded-full px-1.5 py-0.5">
+                      <span className="text-xs">{COUNTRIES.find((c) => c.code === profile.country)?.flag}</span>
+                    </div>
+                  )}
+
+                  {profile.isOnline && (
+                    <span className="absolute bottom-12 left-2 w-2.5 h-2.5 bg-green-400 rounded-full border border-white shadow" />
+                  )}
+
+                  <div className="absolute bottom-0 left-0 right-0 p-3">
+                    <div className="flex items-center gap-1 mb-0.5">
+                      <span className="text-white font-bold text-sm">{profile.name}, {profile.age}</span>
+                      {profile.verified && <BadgeCheck size={13} className="text-blue-400" />}
+                    </div>
+                    {profile.city ? (
+                      <div className="flex items-center gap-1">
+                        <MapPin size={10} className="text-white/70" />
+                        <span className="text-white/70 text-xs">{profile.city}</span>
+                      </div>
+                    ) : profile.country ? (
+                      <span className="text-white/70 text-xs">
+                        {COUNTRIES.find((c) => c.code === profile.country)?.name}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="p-3">
+                  <div className="flex flex-wrap gap-1">
+                    {profile.tags.slice(0, 2).map((tag) => (
+                      <span key={tag} className="bg-purple-50 text-purple-700 text-[10px] font-medium px-2 py-0.5 rounded-full">
+                        {tag}
+                      </span>
+                    ))}
+                    {profile.relationshipGoal && (
+                      <span className="bg-pink-50 text-pink-600 text-[10px] font-medium px-2 py-0.5 rounded-full truncate max-w-[90px]">
+                        {profile.relationshipGoal.split(" ")[0]}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
