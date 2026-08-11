@@ -1,52 +1,58 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+
   <url>
-    <loc>https://sparkdating.app/</loc>
+    <loc>https://spark-dating-would.vercel.app/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://sparkdating.app/"/>
-    <xhtml:link rel="alternate" hreflang="sw" href="https://sparkdating.app/?lang=sw"/>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://sparkdating.app/?lang=fr"/>
   </url>
+
   <url>
-    <loc>https://sparkdating.app/about</loc>
+    <loc>https://spark-dating-would.vercel.app/about</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
+
   <url>
-    <loc>https://sparkdating.app/safety</loc>
+    <loc>https://spark-dating-would.vercel.app/safety</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
+
   <url>
-    <loc>https://sparkdating.app/terms</loc>
+    <loc>https://spark-dating-would.vercel.app/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
+
   <url>
-    <loc>https://sparkdating.app/privacy</loc>
+    <loc>https://spark-dating-would.vercel.app/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
+
   <url>
-    <loc>https://sparkdating.app/contact</loc>
+    <loc>https://spark-dating-would.vercel.app/contact</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
+
   <url>
-    <loc>https://sparkdating.app/help</loc>
+    <loc>https://spark-dating-would.vercel.app/help</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
+
   <url>
-    <loc>https://sparkdating.app/login</loc>
+    <loc>https://spark-dating-would.vercel.app/login</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
+
   <url>
-    <loc>https://sparkdating.app/register</loc>
+    <loc>https://spark-dating-would.vercel.app/register</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
+
 </urlset>
