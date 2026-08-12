@@ -39,6 +39,7 @@ export interface Message {
   read: boolean;
   created_at?: string;
   messageType?: string;
+  attachmentUrl?: string;
   replyTo?: string;
   editedAt?: string;
   deletedAt?: string;

@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Sliders, Globe, RefreshCw, AlertCircle } from "lucide-react";
+import { Sliders, RefreshCw, AlertCircle } from "lucide-react";
 import SwipeCard from "@/components/features/SwipeCard";
 import MatchModal from "@/components/features/MatchModal";
 import FilterSheet from "@/components/features/FilterSheet";
@@ -32,22 +32,14 @@ interface DiscoverProps {
 }
 
 const DEFAULT_FILTERS: DiscoveryFilters = {
-  ageMin: 18,
-  ageMax: 99,
-  distance: 10000,
-  country: "",
-  discoveryMode: "worldwide",
-  gender: "everyone",
-  relationshipGoal: "",
-  verifiedOnly: false,
-  language: "",
+  ageMin: 18, ageMax: 99, distance: 10000,
+  country: "", discoveryMode: "worldwide",
+  gender: "everyone", relationshipGoal: "",
+  verifiedOnly: false, language: "",
 };
 
 const DISCOVERY_MODE_LABELS: Record<string, string> = {
-  nearby: "Nearby",
-  country: "My Country",
-  africa: "Africa",
-  worldwide: "Worldwide",
+  nearby: "Nearby", country: "My Country", africa: "Africa", worldwide: "Worldwide",
 };
 
 type LoadState = "loading" | "success" | "empty" | "error";
@@ -62,167 +54,186 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<DiscoveryFilters>(DEFAULT_FILTERS);
-  const [page, setPage] = useState(0);
   const [likedCount, setLikedCount] = useState(0);
   const [swipeHistory, setSwipeHistory] = useState<Profile[]>([]);
   const [detailProfile, setDetailProfile] = useState<Profile | null>(null);
+  const [quickMsgProfile, setQuickMsgProfile] = useState<Profile | null>(null);
+  const [quickMsgText, setQuickMsgText] = useState("");
   const loadingRef = useRef(false);
   const initialLoadDone = useRef(false);
+  const pageRef = useRef(0);
+  const allSwipedRef = useRef<Set<string>>(new Set());
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
 
-  // Load own photo
   useEffect(() => {
     if (!user) return;
-    supabase
-      .from("user_profiles")
-      .select("photos, avatar_url")
-      .eq("id", user.id)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data?.photos?.[0]) setMyPhoto(data.photos[0]);
-        else if (data?.avatar_url) setMyPhoto(data.avatar_url);
-      });
+    supabase.from("user_profiles").select("photos, avatar_url").eq("id", user.id).maybeSingle().then(({ data }) => {
+      if (data?.photos?.[0]) setMyPhoto(data.photos[0]);
+      else if (data?.avatar_url) setMyPhoto(data.avatar_url);
+    });
   }, [user]);
 
-  const loadProfiles = useCallback(
-    async (newFilters: DiscoveryFilters, newPage = 0) => {
-      if (!user || loadingRef.current) return;
-      loadingRef.current = true;
+  const loadProfiles = useCallback(async (newFilters: DiscoveryFilters, newPage = 0, append = false) => {
+    if (!user || loadingRef.current) return;
+    loadingRef.current = true;
 
-      if (newPage === 0) {
-        setLoadState("loading");
-        setLoadError("");
-      } else {
-        setLoadingMore(true);
-      }
+    if (!append) {
+      setLoadState("loading");
+      setLoadError("");
+    } else {
+      setLoadingMore(true);
+    }
 
-      console.log("[Discover] Loading profiles. userId:", user.id, "page:", newPage, "filters:", JSON.stringify(newFilters));
+    console.log("[Discover] Loading page:", newPage, "filters:", JSON.stringify(newFilters));
 
-      const result = await fetchDiscoveryProfilesSafe(user.id, newFilters, newPage);
+    const result = await fetchDiscoveryProfilesSafe(user.id, newFilters, newPage);
 
-      if (result.status === "error") {
-        console.error("[Discover] Discovery error:", result.message);
-        setLoadError(result.message);
-        setLoadState("error");
-        loadingRef.current = false;
-        setLoadingMore(false);
-        return;
-      }
-
-      if (result.status === "empty") {
-        if (newPage === 0) {
-          console.log("[Discover] No profiles found for these filters");
-          setProfiles([]);
-          setLoadState("empty");
-        } else {
-          // No more pages — stay with what we have
-          setLoadState(profiles.length > 0 ? "success" : "empty");
-        }
-        loadingRef.current = false;
-        setLoadingMore(false);
-        return;
-      }
-
-      // success
-      const withPhotos = result.profiles.map((p, i) => ensurePhoto(p, newPage * 15 + i));
-      console.log("[Discover] Loaded", withPhotos.length, "profiles for page", newPage);
-
-      if (newPage === 0) {
-        setProfiles(withPhotos);
-      } else {
-        setProfiles((prev) => [...prev, ...withPhotos]);
-      }
-      setPage(newPage);
-      setLoadState("success");
+    if (result.status === "error") {
+      console.error("[Discover] Error:", result.message);
+      setLoadError(result.message);
+      setLoadState("error");
       loadingRef.current = false;
       setLoadingMore(false);
-    },
-    [user, profiles.length]
-  );
+      return;
+    }
 
-  // Initial load — only once when user is available
+    if (result.status === "empty") {
+      if (!append) {
+        // Queue exhausted — try page 0 again with swipe history cleared for continuous loop
+        if (newPage > 0) {
+          // Reset to page 0 for continuous discovery
+          console.log("[Discover] Queue exhausted, looping back to page 0");
+          pageRef.current = 0;
+          loadingRef.current = false;
+          setLoadingMore(false);
+          loadProfiles(newFilters, 0, false);
+          return;
+        }
+        setProfiles([]);
+        setLoadState("empty");
+      } else {
+        setLoadState(profiles.length > 0 ? "success" : "empty");
+      }
+      loadingRef.current = false;
+      setLoadingMore(false);
+      return;
+    }
+
+    // Success — filter out already-swiped in this session
+    const fresh = result.profiles
+      .filter(p => !allSwipedRef.current.has(p.id))
+      .map((p, i) => ensurePhoto(p, newPage * 15 + i));
+
+    console.log("[Discover] Fresh profiles:", fresh.length);
+
+    if (!append) {
+      setProfiles(fresh);
+    } else {
+      setProfiles(prev => {
+        const existingIds = new Set(prev.map(p => p.id));
+        const newOnes = fresh.filter(p => !existingIds.has(p.id));
+        return [...prev, ...newOnes];
+      });
+    }
+
+    pageRef.current = newPage;
+    setLoadState(fresh.length > 0 ? "success" : "empty");
+    loadingRef.current = false;
+    setLoadingMore(false);
+  }, [user, profiles.length]);
+
+  // Initial load
   useEffect(() => {
     if (!user || initialLoadDone.current) return;
     initialLoadDone.current = true;
     loadProfiles(DEFAULT_FILTERS, 0);
   }, [user, loadProfiles]);
 
-  // Auto-load more when queue is low (only when there are profiles and not erroring)
+  // Auto-load more when queue is low
   useEffect(() => {
-    if (
-      loadState === "success" &&
-      profiles.length <= 2 &&
-      !loadingMore &&
-      user
-    ) {
-      console.log("[Discover] Auto-loading more profiles, queue low");
-      loadProfiles(filters, page + 1);
+    if (loadState === "success" && profiles.length <= 2 && !loadingMore && user && !loadingRef.current) {
+      loadProfiles(filtersRef.current, pageRef.current + 1, true);
     }
-  }, [profiles.length, loadState, loadingMore, user, loadProfiles, filters, page]);
+  }, [profiles.length, loadState, loadingMore, user, loadProfiles]);
 
-  const handleSwipe = useCallback(
-    async (direction: "left" | "right" | "super") => {
-      setProfiles((prev) => {
-        const current = prev[prev.length - 1];
-        if (!current || !user) return prev;
-        setSwipeHistory((h) => [...h, current]);
-        if (direction === "right" || direction === "super") setLikedCount((c) => c + 1);
+  const handleSwipe = useCallback(async (direction: "left" | "right" | "super") => {
+    setProfiles(prev => {
+      const current = prev[prev.length - 1];
+      if (!current || !user) return prev;
 
-        recordSwipe(user.id, current.id, direction).then(({ matched }) => {
-          if (matched) {
-            setTimeout(() => setMatchedProfile(current), 400);
-          } else if (direction === "right") {
-            toast.success(`You liked ${current.name}!`, { duration: 1800 });
-          } else if (direction === "super") {
-            toast("⭐ Super Like sent!", {
-              description: `${current.name} will see your Super Like`,
-              duration: 2500,
-            });
-          }
-        });
-        return prev.slice(0, -1);
+      setSwipeHistory(h => [...h, current]);
+      allSwipedRef.current.add(current.id);
+
+      if (direction === "right" || direction === "super") setLikedCount(c => c + 1);
+
+      recordSwipe(user.id, current.id, direction).then(({ matched }) => {
+        if (matched) {
+          setTimeout(() => setMatchedProfile(current), 400);
+        } else if (direction === "right") {
+          toast.success(`You liked ${current.name}!`, { duration: 1500 });
+        } else if (direction === "super") {
+          toast("⭐ Super Like sent!", { description: `${current.name} will see your Super Like`, duration: 2000 });
+        }
       });
-    },
-    [user]
-  );
+
+      return prev.slice(0, -1);
+    });
+  }, [user]);
 
   const handleUndo = useCallback(async () => {
-    if (swipeHistory.length === 0) {
-      toast("Nothing to undo");
-      return;
-    }
+    if (swipeHistory.length === 0) { toast("Nothing to undo"); return; }
     const last = swipeHistory[swipeHistory.length - 1];
-    setSwipeHistory((h) => h.slice(0, -1));
-    setProfiles((prev) => [...prev, last]);
+    setSwipeHistory(h => h.slice(0, -1));
+    allSwipedRef.current.delete(last.id);
+    setProfiles(prev => [...prev, last]);
     toast("Undo! Brought back " + last.name);
     if (user) {
-      await supabase
-        .from("swipes")
-        .delete()
-        .eq("swiper_id", user.id)
-        .eq("swiped_profile_id", last.id);
-      await supabase
-        .from("likes")
-        .delete()
-        .eq("from_user_id", user.id)
-        .eq("to_user_id", last.id);
-      await supabase
-        .from("passes")
-        .delete()
-        .eq("from_user_id", user.id)
-        .eq("to_user_id", last.id);
+      await supabase.from("swipes").delete().eq("swiper_id", user.id).eq("swiped_profile_id", last.id);
+      await supabase.from("likes").delete().eq("from_user_id", user.id).eq("to_user_id", last.id);
+      await supabase.from("passes").delete().eq("from_user_id", user.id).eq("to_user_id", last.id);
     }
   }, [swipeHistory, user]);
 
   const handleApplyFilters = (newFilters: DiscoveryFilters) => {
     setFilters(newFilters);
     setShowFilters(false);
-    setPage(0);
-    loadProfiles(newFilters, 0);
+    pageRef.current = 0;
+    allSwipedRef.current.clear();
+    loadProfiles(newFilters, 0, false);
   };
 
   const handleRefresh = () => {
-    setPage(0);
-    loadProfiles(filters, 0);
+    pageRef.current = 0;
+    loadProfiles(filters, 0, false);
+  };
+
+  // Send quick message to a profile
+  const sendQuickMessage = async () => {
+    if (!quickMsgProfile || !user || !quickMsgText.trim()) return;
+
+    // Check if there's an existing match, otherwise create a like + check
+    const { matched, matchId } = await recordSwipe(user.id, quickMsgProfile.id, "right");
+
+    if (!matched || !matchId) {
+      toast("Liked! They'll see your message when you match.", { duration: 3000 });
+      setQuickMsgProfile(null);
+      setQuickMsgText("");
+      handleSwipe("right");
+      return;
+    }
+
+    await supabase.from("messages").insert({
+      match_id: matchId,
+      sender_id: user.id,
+      text: quickMsgText.trim(),
+      read: false, message_type: "text", status: "sent",
+    });
+
+    toast.success(`Message sent to ${quickMsgProfile.name}!`);
+    setQuickMsgProfile(null);
+    setQuickMsgText("");
+    handleSwipe("right");
   };
 
   const visibleProfiles = profiles.slice(-3);
@@ -232,145 +243,74 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
 
   return (
     <div className="flex flex-col h-full bg-gray-50">
-      {/* Header */}
-      <header className="flex items-center justify-between px-5 pt-12 pb-4 bg-white shadow-sm">
+      {/* Header — minimal, compact */}
+      <header className="flex items-center justify-between px-4 pt-12 pb-3 bg-white shadow-sm">
         <div>
-          <h1 className="text-2xl font-black bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent">
+          <h1 className="text-xl font-black bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent leading-none">
             spark
           </h1>
-          <p className="text-xs text-gray-400 font-medium flex items-center gap-1">
-            <Globe size={11} className="text-purple-400" />
+          <p className="text-[10px] text-gray-400 font-medium mt-0.5">
             {DISCOVERY_MODE_LABELS[filters.discoveryMode]} ·{" "}
-            {isLoading
-              ? "loading..."
-              : isError
-              ? "error"
-              : `${profiles.length} profiles`}
+            {isLoading ? "loading..." : isError ? "error" : isEmpty ? "no results" : `${profiles.length} profiles`}
           </p>
         </div>
         <div className="flex items-center gap-2">
           {swipeHistory.length > 0 && (
-            <button
-              onClick={handleUndo}
-              className="w-10 h-10 bg-yellow-50 border border-yellow-200 rounded-full flex items-center justify-center hover:bg-yellow-100 transition-colors"
-              aria-label="Undo last swipe"
-            >
-              <RefreshCw size={16} className="text-yellow-600" />
+            <button onClick={handleUndo} className="w-9 h-9 bg-yellow-50 border border-yellow-200 rounded-full flex items-center justify-center hover:bg-yellow-100 transition-colors" aria-label="Undo">
+              <RefreshCw size={15} className="text-yellow-600" />
             </button>
           )}
           <NotificationBell onGoToMessages={onGoToMessages} />
-          <button
-            onClick={() => setShowFilters(true)}
-            className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center hover:bg-gray-200 transition-colors"
-            aria-label="Filters"
-          >
-            <Sliders size={18} className="text-gray-600" />
+          <button onClick={() => setShowFilters(true)} className="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center hover:bg-gray-200 transition-colors" aria-label="Filters">
+            <Sliders size={16} className="text-gray-600" />
           </button>
-          <button
-            onClick={handleRefresh}
-            className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center hover:bg-gray-200 transition-colors"
-            aria-label="Refresh"
-          >
-            <RefreshCw size={18} className="text-gray-600" />
+          <button onClick={handleRefresh} className="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center hover:bg-gray-200 transition-colors" aria-label="Refresh">
+            <RefreshCw size={16} className="text-gray-600" />
           </button>
         </div>
       </header>
 
-      {/* Discovery mode chips */}
-      <div className="flex gap-2 px-5 pt-3 pb-1 overflow-x-auto no-scrollbar">
-        {(["nearby", "country", "africa", "worldwide"] as const).map((mode) => (
-          <button
-            key={mode}
-            onClick={() => {
-              const newFilters = { ...filters, discoveryMode: mode };
-              setFilters(newFilters);
-              handleApplyFilters(newFilters);
-            }}
-            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
-              filters.discoveryMode === mode
-                ? "gradient-brand text-white shadow-sm"
-                : "bg-white text-gray-500 border border-gray-200"
-            }`}
-          >
-            {mode === "nearby"
-              ? "📍 Nearby"
-              : mode === "country"
-              ? "🏠 My Country"
-              : mode === "africa"
-              ? "🌍 Africa"
-              : "🌐 Worldwide"}
-          </button>
-        ))}
-      </div>
-
-      {/* Card area */}
-      <div className="flex-1 flex flex-col items-center justify-center px-5 py-2">
-        {/* LOADING STATE */}
+      {/* Card area — full height, no chips */}
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-2 overflow-hidden">
         {isLoading && (
           <div className="flex flex-col items-center gap-4">
-            <div className="w-16 h-16 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin" />
+            <div className="w-14 h-14 border-4 border-purple-100 border-t-purple-500 rounded-full animate-spin" />
             <p className="text-gray-400 text-sm">Finding people for you...</p>
           </div>
         )}
 
-        {/* ERROR STATE — show real error, not "no users" */}
         {isError && (
-          <div className="flex flex-col items-center justify-center text-center p-8">
-            <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-4">
-              <AlertCircle size={32} className="text-red-400" />
+          <div className="flex flex-col items-center text-center p-8">
+            <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mb-4">
+              <AlertCircle size={28} className="text-red-400" />
             </div>
             <h3 className="text-lg font-bold text-gray-800 mb-2">Connection Error</h3>
-            <p className="text-gray-500 text-sm mb-2 max-w-xs">
-              Could not load profiles. Please check your connection and try again.
-            </p>
-            <p className="text-red-400 text-xs mb-6 max-w-xs font-mono">{loadError}</p>
-            <button
-              onClick={handleRefresh}
-              className="gradient-brand text-white font-semibold px-6 py-3 rounded-2xl shadow-md hover:opacity-90 transition-opacity text-sm"
-            >
-              Retry
-            </button>
+            <p className="text-gray-500 text-sm mb-2 max-w-xs">Could not load profiles. Please check your connection and try again.</p>
+            <p className="text-red-400 text-xs mb-5 max-w-xs font-mono">{loadError}</p>
+            <button onClick={handleRefresh} className="gradient-brand text-white font-semibold px-6 py-3 rounded-2xl text-sm">Retry</button>
           </div>
         )}
 
-        {/* EMPTY STATE — only shown when query succeeded with 0 results */}
         {isEmpty && !isLoading && !isError && (
-          <div className="flex flex-col items-center justify-center text-center p-8">
-            <div className="w-24 h-24 gradient-brand rounded-full flex items-center justify-center mb-6 shadow-xl">
-              <span className="text-4xl">🔥</span>
+          <div className="flex flex-col items-center text-center p-8">
+            <div className="w-20 h-20 gradient-brand rounded-full flex items-center justify-center mb-5 shadow-xl">
+              <span className="text-4xl">🌐</span>
             </div>
-            <h3 className="text-xl font-bold text-gray-800 mb-2">You're all caught up!</h3>
-            <p className="text-gray-500 text-sm mb-4">
-              No profiles found in {DISCOVERY_MODE_LABELS[filters.discoveryMode]} mode with current filters.
-            </p>
-            <p className="text-gray-400 text-xs mb-6">
-              Try Worldwide mode or adjust your filters to see more people.
-            </p>
+            <h3 className="text-xl font-bold text-gray-800 mb-2">No profiles found</h3>
+            <p className="text-gray-500 text-sm mb-4">No one matches your current filters. Try Worldwide mode to see more.</p>
             <div className="flex gap-2">
-              <button
-                onClick={() =>
-                  handleApplyFilters({ ...DEFAULT_FILTERS, discoveryMode: "worldwide" })
-                }
-                className="gradient-brand text-white font-semibold px-6 py-3 rounded-2xl shadow-md hover:opacity-90 transition-opacity text-sm"
-              >
+              <button onClick={() => handleApplyFilters({ ...DEFAULT_FILTERS, discoveryMode: "worldwide" })} className="gradient-brand text-white font-semibold px-6 py-3 rounded-2xl text-sm shadow-md">
                 🌐 Worldwide
               </button>
-              <button
-                onClick={handleRefresh}
-                className="bg-gray-100 text-gray-700 font-semibold px-5 py-3 rounded-2xl text-sm hover:bg-gray-200 transition-colors"
-              >
+              <button onClick={handleRefresh} className="bg-gray-100 text-gray-700 font-semibold px-4 py-3 rounded-2xl text-sm">
                 Refresh
               </button>
             </div>
           </div>
         )}
 
-        {/* PROFILES — shown when we have profiles (success state) */}
         {!isLoading && !isError && profiles.length > 0 && (
-          <div
-            className="relative w-full max-w-sm"
-            style={{ height: "460px" }}
-          >
+          <div className="relative w-full max-w-sm" style={{ height: "calc(100vh - 180px)", maxHeight: "520px" }}>
             {visibleProfiles.map((profile, i) => {
               const reverseIndex = visibleProfiles.length - 1 - i;
               return (
@@ -378,18 +318,15 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
                   key={profile.id}
                   profile={profile}
                   onSwipe={handleSwipe}
-                  onTap={
-                    i === visibleProfiles.length - 1
-                      ? () => setDetailProfile(profile)
-                      : undefined
-                  }
+                  onTap={i === visibleProfiles.length - 1 ? () => setDetailProfile(profile) : undefined}
+                  onQuickMessage={i === visibleProfiles.length - 1 ? () => { setQuickMsgProfile(profile); setQuickMsgText(""); } : undefined}
                   isTop={i === visibleProfiles.length - 1}
                   stackIndex={reverseIndex}
                 />
               );
             })}
             {loadingMore && (
-              <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-50">
+              <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-50">
                 <div className="bg-white/90 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-2 shadow-md">
                   <div className="w-3 h-3 border-2 border-purple-400 border-t-transparent rounded-full animate-spin" />
                   <span className="text-xs text-gray-500">Loading more...</span>
@@ -398,67 +335,63 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
             )}
           </div>
         )}
-
-        {/* Stats bar */}
-        {!isEmpty && !isLoading && !isError && profiles.length > 0 && (
-          <div className="flex items-center gap-6 mt-4">
-            <div className="text-center">
-              <p className="text-lg font-bold text-purple-600">{likedCount}</p>
-              <p className="text-xs text-gray-400">Liked</p>
-            </div>
-            <div className="w-px h-8 bg-gray-200" />
-            <div className="text-center">
-              <p className="text-lg font-bold text-pink-500">{profiles.length}</p>
-              <p className="text-xs text-gray-400">Remaining</p>
-            </div>
-            <div className="w-px h-8 bg-gray-200" />
-            <div className="text-center">
-              <p className="text-lg font-bold text-green-500">{swipeHistory.length}</p>
-              <p className="text-xs text-gray-400">Seen</p>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Match Modal */}
+      {/* Quick Message Overlay */}
+      {quickMsgProfile && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" onClick={() => setQuickMsgProfile(null)}>
+          <div className="w-full max-w-sm bg-white rounded-t-3xl p-5 pb-8 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-3 mb-4">
+              <img src={quickMsgProfile.photos[0]} alt={quickMsgProfile.name} className="w-10 h-10 rounded-full object-cover" />
+              <div>
+                <p className="font-bold text-gray-900 text-sm">{quickMsgProfile.name}, {quickMsgProfile.age}</p>
+                <p className="text-xs text-gray-400">Send a quick message</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 bg-gray-100 rounded-2xl px-4 py-3">
+              <input
+                type="text"
+                value={quickMsgText}
+                onChange={e => setQuickMsgText(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && sendQuickMessage()}
+                placeholder={`Say hi to ${quickMsgProfile.name}...`}
+                className="flex-1 bg-transparent text-sm text-gray-800 outline-none"
+                autoFocus
+              />
+              <button
+                onClick={sendQuickMessage}
+                disabled={!quickMsgText.trim()}
+                className="w-9 h-9 gradient-brand rounded-full flex items-center justify-center disabled:opacity-40"
+              >
+                <span className="text-white text-lg">→</span>
+              </button>
+            </div>
+            <div className="flex gap-2 mt-3">
+              {["Hey! 👋", "You're cute 😍", "I'd love to chat!", "What's up? 🙂"].map(t => (
+                <button key={t} onClick={() => setQuickMsgText(t)} className="text-xs bg-purple-50 text-purple-700 px-3 py-1.5 rounded-full font-medium whitespace-nowrap hover:bg-purple-100 transition-colors">
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {matchedProfile && (
-        <MatchModal
-          myPhoto={myPhoto}
-          matchProfile={matchedProfile}
-          onClose={() => setMatchedProfile(null)}
-          onMessage={() => {
-            setMatchedProfile(null);
-            onGoToMessages();
-          }}
-        />
+        <MatchModal myPhoto={myPhoto} matchProfile={matchedProfile} onClose={() => setMatchedProfile(null)} onMessage={() => { setMatchedProfile(null); onGoToMessages(); }} />
       )}
 
-      {/* Filter Sheet */}
       {showFilters && (
-        <FilterSheet
-          filters={filters}
-          onApply={handleApplyFilters}
-          onClose={() => setShowFilters(false)}
-        />
+        <FilterSheet filters={filters} onApply={handleApplyFilters} onClose={() => setShowFilters(false)} />
       )}
 
-      {/* Profile Detail Bottom Sheet */}
       {detailProfile && (
         <ProfileDetailSheet
           profile={detailProfile}
           onClose={() => setDetailProfile(null)}
-          onLike={() => {
-            handleSwipe("right");
-            setDetailProfile(null);
-          }}
-          onPass={() => {
-            handleSwipe("left");
-            setDetailProfile(null);
-          }}
-          onSuperLike={() => {
-            handleSwipe("super");
-            setDetailProfile(null);
-          }}
+          onLike={() => { handleSwipe("right"); setDetailProfile(null); }}
+          onPass={() => { handleSwipe("left"); setDetailProfile(null); }}
+          onSuperLike={() => { handleSwipe("super"); setDetailProfile(null); }}
         />
       )}
     </div>

@@ -60,7 +60,7 @@ interface AdminRole {
   created_at: string;
 }
 
-type AdminSection = "dashboard" | "users" | "reports" | "verifications" | "notifications" | "flags" | "roles" | "audit";
+type AdminSection = "dashboard" | "users" | "reports" | "verifications" | "notifications" | "flags" | "roles" | "audit" | "settings";
 
 function formatTime(iso: string | null) {
   if (!iso) return "Never";
@@ -90,6 +90,8 @@ export default function AdminDashboard() {
   const [notifTarget, setNotifTarget] = useState("all");
   const [notifTitle, setNotifTitle] = useState("");
   const [notifBody, setNotifBody] = useState("");
+  const [appSettings, setAppSettings] = useState<Record<string, string>>({});
+  const [savingSettings, setSavingSettings] = useState(false);
 
   // Check admin status via secure RPC + fallback direct query
   useEffect(() => {
@@ -206,6 +208,24 @@ export default function AdminDashboard() {
     setRoles((data as AdminRole[]) || []);
   }, []);
 
+  const loadAppSettings = useCallback(async () => {
+    const { data } = await supabase.from("app_settings").select("key, value").order("key");
+    if (data) {
+      const s: Record<string, string> = {};
+      data.forEach((r: { key: string; value: unknown }) => { s[r.key] = String(r.value).replace(/^"|"$/g, ""); });
+      setAppSettings(s);
+    }
+  }, []);
+
+  const saveAppSetting = async (key: string, value: string) => {
+    setSavingSettings(true);
+    const jsonValue = key.includes("enabled") || key.includes("premium") ? (value === "true" ? true : false) : isNaN(Number(value)) ? `"${value}"` : Number(value);
+    await supabase.from("app_settings").update({ value: jsonValue, updated_at: new Date().toISOString() }).eq("key", key);
+    await logAdminAction("update_app_setting", "app_setting", key, { value });
+    toast.success(`Setting "${key}" updated`);
+    setSavingSettings(false);
+  };
+
   const loadAuditLogs = useCallback(async () => {
     const { data } = await supabase
       .from("audit_logs")
@@ -221,6 +241,7 @@ export default function AdminDashboard() {
     if (section === "users") loadUsers(search);
     if (section === "reports") loadReports();
     if (section === "flags") loadFlags();
+    if (section === "settings") loadAppSettings();
     if (section === "roles") loadRoles();
     if (section === "audit") loadAuditLogs();
   }, [isAdmin, section, loadStats, loadUsers, loadReports, loadFlags, loadRoles, loadAuditLogs, search]);
@@ -294,6 +315,7 @@ export default function AdminDashboard() {
     { id: "flags", icon: Zap, label: "Feature Flags" },
     { id: "roles", icon: Crown, label: "Admin Roles" },
     { id: "audit", icon: FileText, label: "Audit Log" },
+    { id: "settings", icon: Settings, label: "App Settings" },
   ];
 
   if (loading) {
@@ -723,6 +745,118 @@ export default function AdminDashboard() {
 
           {section === "roles" && adminRole !== "super_admin" && (
             <div className="text-center py-12 text-gray-400">Only Super Admins can manage roles.</div>
+          )}
+
+          {/* APP SETTINGS */}
+          {section === "settings" && (
+            <div>
+              <h2 className="text-2xl font-black text-gray-900 mb-4">App Settings</h2>
+
+              {/* Global Premium Toggle */}
+              <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 mb-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div>
+                    <p className="font-bold text-gray-900 text-sm">🌐 Global Premium Mode</p>
+                    <p className="text-xs text-gray-400 mt-0.5">When OFF, all premium features are FREE for everyone</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      const newVal = appSettings["global_premium_enabled"] === "true" ? "false" : "true";
+                      setAppSettings(prev => ({ ...prev, global_premium_enabled: newVal }));
+                      saveAppSetting("global_premium_enabled", newVal);
+                    }}
+                    className={`w-14 h-7 rounded-full relative transition-all ${appSettings["global_premium_enabled"] === "true" ? "gradient-brand" : "bg-gray-200"}`}
+                  >
+                    <span className={`absolute top-1 w-5 h-5 bg-white rounded-full shadow transition-all ${appSettings["global_premium_enabled"] === "true" ? "left-8" : "left-1"}`} />
+                  </button>
+                </div>
+                <div className={`text-xs font-bold px-3 py-1.5 rounded-xl inline-block ${appSettings["global_premium_enabled"] === "true" ? "bg-purple-50 text-purple-600" : "bg-green-50 text-green-600"}`}>
+                  {appSettings["global_premium_enabled"] === "true" ? "✓ Premium enforced — users must subscribe" : "🆓 FREE MODE — all features unlocked for everyone"}
+                </div>
+              </div>
+
+              {/* Support WhatsApp */}
+              <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 mb-4">
+                <p className="font-bold text-gray-900 text-sm mb-3">📞 Support WhatsApp Number</p>
+                <p className="text-xs text-gray-400 mb-3">Include country code, no spaces or dashes (e.g. 255712345678)</p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={appSettings["support_whatsapp"] || ""}
+                    onChange={e => setAppSettings(prev => ({ ...prev, support_whatsapp: e.target.value }))}
+                    placeholder="255712345678"
+                    className="flex-1 px-4 py-3 bg-gray-50 rounded-xl text-sm outline-none border-2 border-transparent focus:border-purple-400"
+                  />
+                  <button
+                    onClick={() => saveAppSetting("support_whatsapp", appSettings["support_whatsapp"] || "")}
+                    disabled={savingSettings}
+                    className="gradient-brand text-white font-semibold px-4 py-3 rounded-xl text-sm hover:opacity-90 disabled:opacity-50"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+
+              {/* App Download URL */}
+              <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 mb-4">
+                <p className="font-bold text-gray-900 text-sm mb-1">📱 App Download URL</p>
+                <p className="text-xs text-gray-400 mb-3">Direct link to APK or app store listing</p>
+                <div className="flex gap-2 mb-3">
+                  <input
+                    type="url"
+                    value={appSettings["app_download_url"] || ""}
+                    onChange={e => setAppSettings(prev => ({ ...prev, app_download_url: e.target.value }))}
+                    placeholder="https://example.com/spark.apk"
+                    className="flex-1 px-4 py-3 bg-gray-50 rounded-xl text-sm outline-none border-2 border-transparent focus:border-purple-400"
+                  />
+                  <button
+                    onClick={() => saveAppSetting("app_download_url", appSettings["app_download_url"] || "")}
+                    disabled={savingSettings}
+                    className="gradient-brand text-white font-semibold px-4 py-3 rounded-xl text-sm hover:opacity-90 disabled:opacity-50"
+                  >
+                    Save
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={appSettings["app_version"] || ""}
+                    onChange={e => setAppSettings(prev => ({ ...prev, app_version: e.target.value }))}
+                    placeholder="App version (e.g. 1.0.0)"
+                    className="flex-1 px-4 py-3 bg-gray-50 rounded-xl text-sm outline-none border-2 border-transparent focus:border-purple-400"
+                  />
+                  <button
+                    onClick={() => saveAppSetting("app_version", appSettings["app_version"] || "")}
+                    disabled={savingSettings}
+                    className="gradient-brand text-white font-semibold px-4 py-3 rounded-xl text-sm hover:opacity-90 disabled:opacity-50"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+
+              {/* Daily Message Limit */}
+              <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+                <p className="font-bold text-gray-900 text-sm mb-1">💬 Free User Daily Message Limit</p>
+                <p className="text-xs text-gray-400 mb-3">Set to 0 for unlimited. Only applies when global premium is ON.</p>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    value={appSettings["daily_message_limit_free"] || "20"}
+                    onChange={e => setAppSettings(prev => ({ ...prev, daily_message_limit_free: e.target.value }))}
+                    className="flex-1 px-4 py-3 bg-gray-50 rounded-xl text-sm outline-none border-2 border-transparent focus:border-purple-400"
+                  />
+                  <button
+                    onClick={() => saveAppSetting("daily_message_limit_free", appSettings["daily_message_limit_free"] || "20")}
+                    disabled={savingSettings}
+                    className="gradient-brand text-white font-semibold px-4 py-3 rounded-xl text-sm hover:opacity-90 disabled:opacity-50"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
 
           {/* AUDIT LOG */}

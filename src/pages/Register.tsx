@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, Flame, Calendar, Shield } from "lucide-react";
 import { authService } from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 
 type Step = "age" | "email" | "otp" | "profile";
@@ -11,7 +12,6 @@ export default function Register() {
   const navigate = useNavigate();
   const { login } = useAuth();
   const [step, setStep] = useState<Step>("age");
-  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [dob, setDob] = useState("");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -20,13 +20,19 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  // Calculate age from DOB
+  function calcAge(dobStr: string): number {
+    const birth = new Date(dobStr);
+    const today = new Date();
+    let age = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+    return age;
+  }
+
   const confirmAge = () => {
     if (!dob) return toast.error("Please enter your date of birth");
-    const birthDate = new Date(dob);
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const m = today.getMonth() - birthDate.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+    const age = calcAge(dob);
     if (age < 18) {
       toast.error("You must be 18 or older to use Spark Dating");
       return;
@@ -59,6 +65,16 @@ export default function Register() {
     setLoading(true);
     try {
       const user = await authService.verifyOtpAndSetPassword(email, otp, password, username);
+
+      // Save date_of_birth from registration into the profile
+      if (dob) {
+        const age = calcAge(dob);
+        await supabase
+          .from("user_profiles")
+          .update({ date_of_birth: dob, age })
+          .eq("id", user.id);
+      }
+
       login(user);
       navigate("/onboarding");
     } catch (err: unknown) {
@@ -72,7 +88,6 @@ export default function Register() {
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400">
-      {/* Branding */}
       <div className="flex-1 flex flex-col items-center justify-center px-6 pt-14 pb-6">
         <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mb-4 shadow-lg backdrop-blur-sm">
           <Flame size={32} className="text-white" />
@@ -83,9 +98,7 @@ export default function Register() {
         </p>
       </div>
 
-      {/* Card */}
       <div className="bg-white rounded-t-3xl px-6 pt-6 pb-10 shadow-2xl">
-        {/* Step progress */}
         <div className="flex items-center justify-center gap-2 mb-6">
           {STEPS.map((s, i) => (
             <div key={s} className="flex items-center gap-2">
@@ -100,7 +113,6 @@ export default function Register() {
           ))}
         </div>
 
-        {/* Age verification */}
         {step === "age" && (
           <div className="space-y-5">
             <div>
@@ -110,9 +122,10 @@ export default function Register() {
               </div>
               <p className="text-sm text-gray-400">Spark Dating is for adults 18 and older only.</p>
             </div>
-
             <div className="bg-purple-50 border border-purple-100 rounded-2xl p-4">
-              <p className="text-xs text-purple-700 font-medium mb-3">Your date of birth is required to verify your age. It won't be shown on your profile.</p>
+              <p className="text-xs text-purple-700 font-medium mb-3">
+                Your date of birth is used to verify your age and will be shown as your age on your profile.
+              </p>
               <div className="relative">
                 <Calendar size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
@@ -123,23 +136,24 @@ export default function Register() {
                   className="w-full pl-11 pr-4 py-3.5 bg-white rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors text-sm"
                 />
               </div>
+              {dob && calcAge(dob) >= 18 && (
+                <p className="text-xs text-green-600 font-medium mt-2 text-center">
+                  ✓ Age: {calcAge(dob)} years old
+                </p>
+              )}
             </div>
-
             <button
               onClick={confirmAge}
               className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity"
             >
-              I'm 18 or older
-              <ArrowRight size={18} />
+              I'm 18 or older <ArrowRight size={18} />
             </button>
-
             <p className="text-xs text-gray-400 text-center">
               By continuing you agree to our Terms of Service and confirm you are 18+
             </p>
           </div>
         )}
 
-        {/* Email step */}
         {step === "email" && (
           <div className="space-y-5">
             <div>
@@ -158,24 +172,17 @@ export default function Register() {
                 autoComplete="email"
               />
             </div>
-            <button
-              onClick={sendOtp}
-              disabled={loading}
-              className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60"
-            >
+            <button onClick={sendOtp} disabled={loading} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
               {loading ? "Sending..." : "Send Code"} <ArrowRight size={18} />
             </button>
           </div>
         )}
 
-        {/* OTP step */}
         {step === "otp" && (
           <div className="space-y-5">
             <div>
               <h2 className="text-xl font-black text-gray-900 mb-1">Enter the code</h2>
-              <p className="text-sm text-gray-400">
-                Sent to <span className="font-medium text-gray-700">{email}</span>
-              </p>
+              <p className="text-sm text-gray-400">Sent to <span className="font-medium text-gray-700">{email}</span></p>
             </div>
             <input
               type="text"
@@ -185,11 +192,7 @@ export default function Register() {
               className="w-full text-center text-3xl font-black tracking-[0.5em] py-4 bg-gray-50 rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors"
               maxLength={4}
             />
-            <button
-              onClick={verifyOtp}
-              disabled={otp.length < 4}
-              className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60"
-            >
+            <button onClick={verifyOtp} disabled={otp.length < 4} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
               Verify Code <ArrowRight size={18} />
             </button>
             <button onClick={() => setStep("email")} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors py-2">
@@ -198,22 +201,19 @@ export default function Register() {
           </div>
         )}
 
-        {/* Profile step */}
         {step === "profile" && (
           <div className="space-y-4">
             <div>
               <h2 className="text-xl font-black text-gray-900 mb-1">Set up your profile</h2>
               <p className="text-sm text-gray-400">Choose a username and secure password.</p>
             </div>
-            <div className="relative">
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Username (visible to others)"
-                className="w-full px-4 py-3.5 bg-gray-50 rounded-2xl text-gray-900 placeholder-gray-400 outline-none border-2 border-transparent focus:border-purple-400 transition-colors text-sm"
-              />
-            </div>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Username (visible to others)"
+              className="w-full px-4 py-3.5 bg-gray-50 rounded-2xl text-gray-900 placeholder-gray-400 outline-none border-2 border-transparent focus:border-purple-400 transition-colors text-sm"
+            />
             <div className="relative">
               <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
@@ -228,11 +228,7 @@ export default function Register() {
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-            <button
-              onClick={createAccount}
-              disabled={loading}
-              className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60"
-            >
+            <button onClick={createAccount} disabled={loading} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
               {loading ? "Creating account..." : "Create Account 🎉"}
             </button>
           </div>

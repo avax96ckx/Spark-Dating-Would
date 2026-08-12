@@ -70,6 +70,7 @@ export default function Profile() {
   const [boostSecondsLeft, setBoostSecondsLeft] = useState(0);
   const [boosting, setBoosting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [appSettings, setAppSettings] = useState<{ whatsapp: string; appUrl: string; appVersion: string }>({ whatsapp: "", appUrl: "", appVersion: "" });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Check admin role using secure RPC function to avoid RLS issues
@@ -176,6 +177,21 @@ export default function Profile() {
   }, [user]);
 
   useEffect(() => { loadProfile(); }, [loadProfile]);
+
+  // Load app settings
+  useEffect(() => {
+    supabase.from("app_settings").select("key, value").in("key", ["support_whatsapp", "app_download_url", "app_version"]).then(({ data }) => {
+      if (data) {
+        const s = { whatsapp: "", appUrl: "", appVersion: "" };
+        data.forEach((r: { key: string; value: unknown }) => {
+          if (r.key === "support_whatsapp") s.whatsapp = String(r.value).replace(/"/g, "");
+          if (r.key === "app_download_url") s.appUrl = String(r.value).replace(/"/g, "");
+          if (r.key === "app_version") s.appVersion = String(r.value).replace(/"/g, "");
+        });
+        setAppSettings(s);
+      }
+    });
+  }, []);
 
   // Load stats
   useEffect(() => {
@@ -871,6 +887,44 @@ export default function Profile() {
           </div>
           <ChevronRight size={16} className="text-orange-400" />
         </button>
+      )}
+
+      {/* App Download Card */}
+      {appSettings.appUrl && (
+        <a
+          href={appSettings.appUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mx-5 mt-4 flex items-center gap-3 bg-white rounded-2xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
+        >
+          <div className="w-10 h-10 gradient-brand rounded-xl flex items-center justify-center flex-shrink-0">
+            <span className="text-xl">📱</span>
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-gray-900">Download App</p>
+            <p className="text-xs text-gray-400">Spark Dating {appSettings.appVersion && `v${appSettings.appVersion}`} · Official APK</p>
+          </div>
+          <ChevronRight size={16} className="text-gray-300 flex-shrink-0" />
+        </a>
+      )}
+
+      {/* WhatsApp Support Card */}
+      {appSettings.whatsapp && (
+        <a
+          href={`https://wa.me/${appSettings.whatsapp.replace(/\D/g, "")}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mx-5 mt-3 flex items-center gap-3 bg-green-50 border border-green-200 rounded-2xl p-4 hover:bg-green-100 transition-colors"
+        >
+          <div className="w-10 h-10 bg-green-500 rounded-xl flex items-center justify-center flex-shrink-0">
+            <span className="text-xl">💬</span>
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-green-800">Help & Support</p>
+            <p className="text-xs text-green-600">Chat with us on WhatsApp</p>
+          </div>
+          <ChevronRight size={16} className="text-green-400 flex-shrink-0" />
+        </a>
       )}
 
       {/* Account info */}

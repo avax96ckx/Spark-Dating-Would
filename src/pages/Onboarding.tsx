@@ -51,7 +51,6 @@ export default function Onboarding() {
     if (idx > 0) setStep(STEPS[idx - 1]);
   };
 
-  // Reset city when country changes
   const handleCountryChange = (code: string) => {
     setData((d) => ({ ...d, country: code, city: "" }));
     setCityMode("select");
@@ -97,11 +96,27 @@ export default function Onboarding() {
   const finish = useCallback(async () => {
     if (!user) return;
     setSaving(true);
-
     try {
-      // Compute age from date_of_birth if available, else use placeholder
-      // (date of birth is not collected in this onboarding flow, so we store age=25 as default)
-      // Use upsert to handle both new and existing profile rows
+      // Compute age from existing date_of_birth in profile (set during registration)
+      // If not available, keep as 25 placeholder
+      const { data: existingProfile } = await supabase
+        .from("user_profiles")
+        .select("date_of_birth, age")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      let profileAge = 25;
+      if (existingProfile?.date_of_birth) {
+        const birth = new Date(existingProfile.date_of_birth);
+        const today = new Date();
+        let a = today.getFullYear() - birth.getFullYear();
+        const m = today.getMonth() - birth.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) a--;
+        if (a >= 18 && a <= 100) profileAge = a;
+      } else if (existingProfile?.age && existingProfile.age >= 18) {
+        profileAge = existingProfile.age;
+      }
+
       const { error } = await supabase
         .from("user_profiles")
         .upsert({
@@ -119,7 +134,7 @@ export default function Onboarding() {
           bio: data.bio || null,
           photos: data.photos.length > 0 ? data.photos : null,
           onboarding_completed: true,
-          age: 25, // default age — user can update in profile edit
+          age: profileAge,
           suspended: false,
           banned: false,
           pause_dating: false,
@@ -263,7 +278,6 @@ export default function Onboarding() {
               <h2 className="text-2xl font-black text-gray-900 mb-2">Where are you from?</h2>
               <p className="text-gray-400 text-sm mb-6">This helps connect you with people near and far.</p>
 
-              {/* Country selector */}
               <div className="mb-4">
                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 block">Country *</label>
                 <select
@@ -288,7 +302,6 @@ export default function Onboarding() {
                 </select>
               </div>
 
-              {/* Country preview badge */}
               {data.country && countryObj && (
                 <div className="bg-purple-50 rounded-2xl p-3.5 flex items-center gap-3 mb-4">
                   <span className="text-2xl">{countryObj.flag}</span>
@@ -299,7 +312,6 @@ export default function Onboarding() {
                 </div>
               )}
 
-              {/* City selector — dropdown if cities available, else text input */}
               {data.country && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
@@ -517,8 +529,6 @@ export default function Onboarding() {
                   {data.city ? `${data.city}, ` : ""}{countryObj.name}
                 </p>
               )}
-
-              {/* Summary */}
               <div className="w-full mt-6 space-y-2">
                 {data.relationship_goal && (
                   <div className="flex items-center gap-2 bg-pink-50 rounded-xl px-4 py-2.5">
