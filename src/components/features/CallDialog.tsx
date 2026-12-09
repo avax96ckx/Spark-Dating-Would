@@ -24,13 +24,14 @@ interface CallDialogProps {
   initialMode: CallType | null;
   onInitialModeHandled: () => void;
   onClose: () => void;
+  initialIncoming?: { callId: string; from: string; fromName?: string; type?: CallType } | null;
 }
 
 const ICE_SERVERS: RTCConfiguration = {
   iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }],
 };
 
-export default function CallDialog({ matchId, userId, peerName, peerId, initialMode, onInitialModeHandled, onClose }: CallDialogProps) {
+export default function CallDialog({ matchId, userId, peerName, peerId, initialMode, initialIncoming, onInitialModeHandled, onClose }: CallDialogProps) {
   const [status, setStatus] = useState<CallStatus>("idle");
   const [callType, setCallType] = useState<CallType>("audio");
   const [callerName, setCallerName] = useState(peerName);
@@ -53,6 +54,7 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const ringTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusRef = useRef<CallStatus>("idle");
+  const isCallerRef = useRef(false);
 
   const setCallStatus = (next: CallStatus) => {
     statusRef.current = next;
@@ -182,25 +184,48 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
         setOfferReady(false);
         setCallStatus("incoming");
       })
+      .on("broadcast", { event: "call_ready" }, ({ payload }) => {
+        const signal = payload as CallSignal;
+        if (!isCallerRef.current || signal.from === userId || signal.callId !== callIdRef.current || !peerRef.current) return;
+        void (async () => {
+          try {
+            const offer = await peerRef.current!.createOffer();
+            await peerRef.current!.setLocalDescription(offer);
+            await sendSignal("call_offer", {
+              callId: signal.callId,
+              from: userId,
+              fromName: peerName,
+              type: callType,
+              offer: peerRef.current!.localDescription?.toJSON(),
+            });
+          } catch (error) {
+            setErrorText(error instanceof Error ? error.message : "Could not start call negotiation.");
+            setCallStatus("error");
+            stopMedia();
+          }
+        })();
+      })
       .on("broadcast", { event: "call_offer" }, ({ payload }) => {
         const signal = payload as CallSignal;
-        if (signal.from === userId || !signal.offer) return;
-        if (callIdRef.current && signal.callId !== callIdRef.current) return;
-        if (!callIdRef.current && statusRef.current === "idle") {
-          callIdRef.current = signal.callId;
-          setCallerName(signal.fromName || peerName);
-          setCallType(signal.type || "audio");
-          setCallStatus("incoming");
-        }
-        remoteOfferRef.current = signal.offer;
-        setOfferReady(true);
-        if (statusRef.current === "incoming") return;
-        if (statusRef.current === "requesting") {
-          void acceptOffer(signal.offer, signal.type || callType).catch(error => {
+        if (signal.from === userId || signal.callId !== callIdRef.current || !signal.offer || !peerRef.current) return;
+        void (async () => {
+          try {
+            await peerRef.current!.setRemoteDescription(new RTCSessionDescription(signal.offer!));
+            await flushIce();
+            const answer = await peerRef.current!.createAnswer();
+            await peerRef.current!.setLocalDescription(answer);
+            await sendSignal("call_answer", {
+              callId: signal.callId,
+              from: userId,
+              answer: peerRef.current!.localDescription?.toJSON(),
+            });
+            setCallStatus("connecting");
+          } catch (error) {
             setErrorText(error instanceof Error ? error.message : "Could not answer call.");
             setCallStatus("error");
-          });
-        }
+            stopMedia();
+          }
+        })();
       })
       .on("broadcast", { event: "call_answer" }, ({ payload }) => {
         const signal = payload as CallSignal;
@@ -242,7 +267,7 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
       void supabase.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [matchId, userId, peerName, acceptOffer, flushIce, stopMedia]);
+  }, [matchId, userId, peerName, callType, sendSignal, flushIce, stopMedia]);
 
   useEffect(() => {
     if (initialMode && channelReady && statusRef.current === "idle") {
@@ -255,15 +280,21 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
           const pc = createPeer(stream);
           const callId = crypto.randomUUID();
           callIdRef.current = callId;
-          await sendSignal("call_invite", {
-            callId, from: userId, to: peerId, fromName: peerName, type: initialMode,
+          isCallerRef.current = true;
+          const inbox = supabase.channel(`call-inbox:${peerId}`, { config: { private: true } });
+          await new Promise<void>((resolve, reject) => {
+            inbox.subscribe((state, error) => {
+              if (state === "SUBSCRIBED") resolve();
+              if (state === "CHANNEL_ERROR" || state === "TIMED_OUT") reject(error || new Error("Could not reach your match."));
+            });
           });
-          const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
-          await sendSignal("call_offer", {
-            callId, from: userId, fromName: peerName, type: initialMode,
-            offer: pc.localDescription?.toJSON(),
+          const inviteResult = await inbox.send({
+            type: "broadcast",
+            event: "call_invite",
+            payload: { callId, matchId, from: userId, to: peerId, fromName: peerName, type: initialMode },
           });
+          await supabase.removeChannel(inbox);
+          if (inviteResult !== "ok") throw new Error("Could not notify your match about the call.");
           setCallStatus("ringing");
           ringTimeoutRef.current = setTimeout(() => {
             if (statusRef.current === "ringing") {
@@ -279,16 +310,25 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
         }
       })();
     }
-  }, [initialMode, channelReady, acquireMedia, createPeer, sendSignal, userId, peerId, peerName, onInitialModeHandled, stopMedia]);
+  }, [initialMode, channelReady, acquireMedia, createPeer, userId, peerId, peerName, onInitialModeHandled, stopMedia, matchId]);
+
+  useEffect(() => {
+    if (!initialIncoming || statusRef.current !== "idle") return;
+    callIdRef.current = initialIncoming.callId;
+    isCallerRef.current = false;
+    setCallerName(initialIncoming.fromName || peerName);
+    setCallType(initialIncoming.type || "audio");
+    setCallStatus("incoming");
+  }, [initialIncoming, peerName]);
 
   const acceptCall = async () => {
-    if (!remoteOfferRef.current || !callIdRef.current) {
-      setErrorText("Call offer has not arrived yet. Please wait a moment.");
-      return;
-    }
+    if (!callIdRef.current) return;
     try {
       setCallStatus("requesting");
-      await acceptOffer(remoteOfferRef.current, callType);
+      const stream = await acquireMedia(callType);
+      createPeer(stream);
+      await sendSignal("call_ready", { callId: callIdRef.current, from: userId });
+      setCallStatus("connecting");
     } catch (error) {
       setErrorText(error instanceof Error ? error.message : "Could not accept call.");
       setCallStatus("error");
@@ -359,7 +399,7 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
             {status === "incoming" ? (
               <>
                 <button onClick={() => void declineCall()} className="w-14 h-14 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center" aria-label="Decline call"><PhoneOff /></button>
-                <button onClick={() => void acceptCall()} disabled={!offerReady} className="w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 flex items-center justify-center" aria-label="Accept call"><PhoneCall /></button>
+                <button onClick={() => void acceptCall()} className="w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-400 flex items-center justify-center" aria-label="Accept call"><PhoneCall /></button>
               </>
             ) : status === "error" ? (
               <button onClick={() => finishCall(false)} className="px-6 py-3 rounded-full bg-white/15 hover:bg-white/20 text-sm font-semibold">Close</button>
