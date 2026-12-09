@@ -15,7 +15,27 @@ const validateEmail = (email: string) => {
 export class AuthService {
   private async registrationOtp(payload: Record<string, string>) {
     const { data, error } = await supabase.functions.invoke("spark-registration-otp", { body: payload });
-    if (error) throw error;
+    if (error) {
+      // Supabase wraps non-2xx Edge Function responses in FunctionsHttpError.
+      // Read the response body so the user sees the actual server-side reason.
+      const context = (error as { context?: unknown }).context;
+      if (context instanceof Response) {
+        try {
+          const body = await context.clone().json();
+          if (typeof body?.error === "string" && body.error.trim()) {
+            throw new Error(body.error);
+          }
+        } catch (bodyError) {
+          if (bodyError instanceof Error && bodyError.message !== "Unexpected end of JSON input") {
+            if (bodyError.message !== error.message) throw bodyError;
+          }
+        }
+        if (context.status === 503) {
+          throw new Error("Usajili haujawezeshwa kutuma email bado. Tafadhali wasiliana na msimamizi.");
+        }
+      }
+      throw new Error(error.message || "Imeshindikana kuwasiliana na huduma ya usajili.");
+    }
     if (data?.error) throw new Error(data.error);
     return data;
   }
