@@ -6,9 +6,9 @@ export interface DBProfile {
   id: string;
   username: string;
   first_name: string | null;
-  email: string;
+  email?: string | null;
   age: number | null;
-  date_of_birth: string | null;
+  date_of_birth?: string | null;
   bio: string | null;
   photos: string[] | null;
   interests: string[] | null;
@@ -336,13 +336,9 @@ export async function recordSwipe(
 }
 
 export async function fetchUserMatches(userId: string): Promise<Match[]> {
-  const { data, error } = await supabase
+  const { data: matchRows, error } = await supabase
     .from("matches")
-    .select(
-      "id, created_at, status, last_message_at, user1_id, user2_id, " +
-      "user1:user_profiles!user1_id(id, username, first_name, photos, verified, last_active_at, show_online_status, country, city, age, date_of_birth, bio, interests, languages), " +
-      "user2:user_profiles!user2_id(id, username, first_name, photos, verified, last_active_at, show_online_status, country, city, age, date_of_birth, bio, interests, languages)"
-    )
+    .select("id, created_at, status, last_message_at, user1_id, user2_id")
     .eq("status", "active")
     .or(`user1_id.eq.${userId},user2_id.eq.${userId}`)
     .order("last_message_at", { ascending: false });
@@ -352,13 +348,28 @@ export async function fetchUserMatches(userId: string): Promise<Match[]> {
     return [];
   }
 
+  const rows = matchRows || [];
+  const otherIds = [...new Set(rows.map((m) => m.user1_id === userId ? m.user2_id : m.user1_id))];
+  if (otherIds.length === 0) return [];
+
+  const { data: profiles, error: profileError } = await supabase
+    .from("public_profiles")
+    .select("id, username, first_name, age, bio, photos, interests, country, city, gender, looking_for, relationship_goal, verified, last_active_at, show_online_status, languages, occupation, discovery_mode, boosted_until, pause_dating")
+    .in("id", otherIds);
+
+  if (profileError) {
+    console.error("[Discovery] Fetch matched profiles error:", profileError);
+    return [];
+  }
+
+  const profileById = new Map((profiles || []).map((p) => [p.id, p]));
   const matches: Match[] = [];
-  for (const m of (data || [])) {
-    const otherUser = m.user1_id === userId ? m.user2 : m.user1;
+  for (const m of rows) {
+    const otherId = m.user1_id === userId ? m.user2_id : m.user1_id;
+    const otherUser = profileById.get(otherId);
     if (!otherUser) continue;
 
     const profile = dbProfileToProfile(otherUser as unknown as DBProfile);
-
     const { count } = await supabase
       .from("messages")
       .select("id", { count: "exact", head: true })
