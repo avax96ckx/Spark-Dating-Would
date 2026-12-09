@@ -14,7 +14,7 @@ export default function Register() {
   const [dob, setDob] = useState("");
   const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get("email") ?? "");
   const [phone, setPhone] = useState("");
-  const [country, setCountry] = useState("Tanzania");
+  const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
   const [gender, setGender] = useState("");
   const [interestedIn, setInterestedIn] = useState("");
@@ -44,6 +44,7 @@ export default function Register() {
 
   const createAccount = async () => {
     if (!email.trim()) return toast.error("Please enter your email");
+    if (!country) return toast.error("Please select your country");
     if (!phone.trim()) return toast.error("Please enter your phone number");
     if (!username.trim()) return toast.error("Please enter a username");
     if (password.length < 8) return toast.error("Password must be at least 8 characters");
@@ -124,9 +125,21 @@ export default function Register() {
               <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" autoComplete="email" className={inputClass} />
             </div>
-            <div className="space-y-3">
-              <label className="block text-xs font-semibold text-gray-600">Country</label>
-              <select value={country} onChange={(e) => setCountry(e.target.value)} className="w-full rounded-2xl bg-gray-50 px-4 py-3.5 text-sm text-gray-900 outline-none focus:border-purple-400 border-2 border-transparent">
+            <div className="rounded-2xl border-2 border-purple-100 bg-purple-50/70 p-4 space-y-3">
+              <div>
+                <label htmlFor="registration-country" className="block text-sm font-bold text-gray-800">Country <span className="text-red-500">*</span></label>
+                <p className="mt-1 text-xs text-gray-500">Choose your country first. Its calling code will be added to your phone number.</p>
+              </div>
+              <select
+                id="registration-country"
+                name="country"
+                required
+                aria-label="Choose your country"
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className="block w-full min-h-12 rounded-xl border-2 border-purple-200 bg-white px-4 py-3 text-base font-medium text-gray-900 shadow-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200"
+              >
+                <option value="" disabled>— Select your country —</option>
                 <option value="Tanzania">Tanzania (+255)</option>
 <option value="Kenya">Kenya (+254)</option>
 <option value="Uganda">Uganda (+256)</option>
@@ -148,6 +161,7 @@ export default function Register() {
 <option value="Saudi Arabia">Saudi Arabia (+966)</option>
 <option value="Australia">Australia (+61)</option>
               </select>
+              {!country && <p className="text-xs font-semibold text-red-600">Please select your country to continue.</p>}
               <label className="block text-xs font-semibold text-gray-600">City</label>
               <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city (e.g. Mwanza)" autoComplete="address-level2" className={inputClass.replace("pl-11", "pl-4")} />
               <label className="block text-xs font-semibold text-gray-600">Phone number</label>
