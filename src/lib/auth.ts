@@ -26,7 +26,12 @@ const getAuthErrorMessage = (error: { message?: string; code?: string }) => {
   if (message.includes("rate limit") || message.includes("too many")) {
     return "Too many attempts. Please wait a little before requesting another code.";
   }
-  if (message.includes("invalid login credentials")) {\n    return "Email or password is incorrect. Check your details or reset your password.";\n  }\n  if (message.includes("email not confirmed")) {\n    return "Please verify your email before signing in. Request a new verification code if needed.";\n  }\n  if (message.includes("already registered") || message.includes("user already exists")) {
+  if (message.includes("invalid login credentials")) {
+    return "Email or password is incorrect. Check your details or reset your password.";
+  }
+  if (message.includes("email not confirmed")) {
+    return "Please verify your email before signing in. Request a new verification code if needed.";
+  }\n  if (message.includes("already registered") || message.includes("user already exists")) {
     return "An account with this email already exists. Please sign in instead.";
   }
   return error.message || "Something went wrong. Please try again.";
