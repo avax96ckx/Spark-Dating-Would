@@ -75,9 +75,10 @@ export default function Encounters() {
 
     if (!likesError && likes?.length) {
       const profileIds = [...new Set(likes.map((like) => like.from_user_id))];
-      const { data: profiles } = await supabase.rpc("get_public_profiles", {
-        p_profile_ids: profileIds,
-      });
+      const { data: profiles } = await supabase
+        .from("public_profiles")
+        .select("id, username, first_name, photos, verified, age, country")
+        .in("id", profileIds);
       const profileById = new Map((profiles || []).map((profile) => [profile.id, profile]));
       const mapped = likes.map((like) => {
         const p = profileById.get(like.from_user_id);

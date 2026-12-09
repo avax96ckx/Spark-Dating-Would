@@ -130,6 +130,19 @@ export class AuthService {
     if (error) throw error;
   }
 
+  async updatePassword(password: string): Promise<void> {
+    if (password.length < 8) {
+      throw new Error("Password must be at least 8 characters long.");
+    }
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!sessionData.session) {
+      throw new Error("Your reset session has expired. Request a new password reset email.");
+    }
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+  }
+
   async resetPassword(email: string) {
     const normalizedEmail = validateEmail(email);
     const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {

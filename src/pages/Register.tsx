@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, Flame, Calendar, Shield } from "lucide-react";
 import { authService } from "@/lib/auth";
@@ -9,22 +9,31 @@ type Step = "age" | "email" | "otp" | "profile";
 
 export default function Register() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, user, loading: authLoading } = useAuth();
   const [step, setStep] = useState<Step>("age");
   const [dob, setDob] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get("email") ?? "");
   const [otp, setOtp] = useState("");
+  const [emailVerified, setEmailVerified] = useState(false);
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
 
+  // Confirmation links return here with a verified session and the email used
+  // during signup. Move directly to password/profile setup in that case.
   useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = window.setTimeout(() => setResendCooldown((value) => Math.max(0, value - 1)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [resendCooldown]);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("verified") !== "1" || authLoading) return;
+
+    if (user?.verified && user.email.toLowerCase() === email.trim().toLowerCase()) {
+      // DOB is intentionally re-entered after the email link returns; do not put it in the URL.
+      setEmailVerified(true);
+    } else {
+      toast.error("The confirmation link could not be verified in this browser. Request a new email code or open the link on this device.");
+    }
+    navigate("/register", { replace: true });
+  }, [authLoading, user, email, navigate]);
 
   // Calculate age from DOB
   function calcAge(dobStr: string): number {
@@ -45,26 +54,18 @@ export default function Register() {
       toast.error("You must be 18 or older to use Spark Dating");
       return;
     }
-    setStep("email");
+    setStep(emailVerified ? "profile" : "email");
   };
 
   const sendOtp = async () => {
     if (!email.trim()) return toast.error("Please enter your email");
-    if (resendCooldown > 0) return toast.error(`Please wait ${resendCooldown} seconds before requesting another code.`);
     setLoading(true);
     try {
       await authService.sendOtp(email);
-      setResendCooldown(60);
       toast.success("Verification code sent to your email!");
       setStep("otp");
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to send code";
-      if (/rate.?limit|too many requests|over_email_send_rate_limit/i.test(message)) {
-        setResendCooldown(60);
-        toast.error("Email sending limit reached. Please wait before trying again. Repeated requests will not bypass the email provider limit.");
-      } else {
-        toast.error(message);
-      }
+      toast.error(err instanceof Error ? err.message : "Failed to send code");
     } finally {
       setLoading(false);
     }
@@ -77,6 +78,7 @@ export default function Register() {
       // Accept either the six-digit code or a confirmation link already opened
       // in this browser. Supabase consumes the code when a link is used.
       await authService.verifyEmailOtp(email, otp);
+      setEmailVerified(true);
       setStep("profile");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Email verification failed. Request a new code and try again.");
@@ -189,8 +191,8 @@ export default function Register() {
                 autoComplete="email"
               />
             </div>
-            <button onClick={sendOtp} disabled={loading || resendCooldown > 0} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
-              {loading ? "Sending..." : resendCooldown > 0 ? `Wait ${resendCooldown}s` : "Send Code"} <ArrowRight size={18} />
+            <button onClick={sendOtp} disabled={loading} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
+              {loading ? "Sending..." : "Send Code"} <ArrowRight size={18} />
             </button>
           </div>
         )}
@@ -199,7 +201,7 @@ export default function Register() {
           <div className="space-y-5">
             <div>
               <h2 className="text-xl font-black text-gray-900 mb-1">Enter the code</h2>
-              <p className="text-sm text-gray-400">Sent to <span className="font-medium text-gray-700">{email}</span>. Enter the 6-digit code from the email to verify your address.</p>
+              <p className="text-sm text-gray-400">Sent to <span className="font-medium text-gray-700">{email}</span>. If you opened the confirmation link in this browser, continue here too.</p>
             </div>
             <input
               type="text"

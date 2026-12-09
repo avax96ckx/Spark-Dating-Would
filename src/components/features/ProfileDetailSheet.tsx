@@ -4,9 +4,6 @@ import { X, Heart, Star, BadgeCheck, Globe, Languages, Target, Briefcase, Chevro
 import type { Profile } from "@/types";
 import { COUNTRIES } from "@/constants/countries";
 import ReportModal from "@/components/features/ReportModal";
-import { supabase } from "@/lib/supabase";
-import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "sonner";
 
 interface ProfileDetailSheetProps {
   profile: Profile;
@@ -17,40 +14,13 @@ interface ProfileDetailSheetProps {
 }
 
 export default function ProfileDetailSheet({ profile, onClose, onLike, onPass, onSuperLike }: ProfileDetailSheetProps) {
-  const { user } = useAuth();
   const [photoIndex, setPhotoIndex] = useState(0);
-  const [blocking, setBlocking] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const startY = useRef(0);
   const dragging = useRef(false);
 
   const countryObj = COUNTRIES.find((c) => c.code === profile.country);
-
-  const handleBlock = async () => {
-    if (!user) {
-      toast.error("Please sign in again to block this profile.");
-      return;
-    }
-    if (profile.id === user.id || blocking) return;
-    const confirmed = window.confirm(`Block ${profile.name}? You will no longer see each other's profiles.`);
-    if (!confirmed) return;
-
-    setBlocking(true);
-    const { error } = await supabase.from("blocks").upsert(
-      { blocker_id: user.id, blocked_id: profile.id },
-      { onConflict: "blocker_id,blocked_id" }
-    );
-    setBlocking(false);
-
-    if (error) {
-      toast.error("Could not block this profile. Please try again.");
-      return;
-    }
-
-    toast.success(`${profile.name} has been blocked.`);
-    onClose();
-  };
 
   // Swipe down to dismiss
   useEffect(() => {
@@ -254,8 +224,8 @@ export default function ProfileDetailSheet({ profile, onClose, onLike, onPass, o
             >
               <Flag size={13} /> Report
             </button>
-            <button onClick={handleBlock} disabled={blocking} className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-red-500 transition-colors disabled:opacity-50">
-              <Ban size={13} /> {blocking ? "Blocking..." : "Block"}
+            <button className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors">
+              <Ban size={13} /> Block
             </button>
           </div>
         </div>
