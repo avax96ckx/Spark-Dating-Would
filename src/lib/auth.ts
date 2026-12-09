@@ -21,12 +21,12 @@ const getAuthErrorMessage = (error: { message?: string; code?: string }) => {
     message.includes("invalid otp") ||
     message.includes("otp is invalid")
   ) {
-    return "This verification code has expired or is incorrect. Request a new 4-digit code and try again.";
+    return "This verification code has expired or is incorrect. Request a new 6-digit code and try again.";
   }
   if (message.includes("rate limit") || message.includes("too many")) {
     return "Too many attempts. Please wait a little before requesting another code.";
   }
-  if (message.includes("already registered") || message.includes("user already exists")) {
+  if (message.includes("invalid login credentials")) {\n    return "Email or password is incorrect. Check your details or reset your password.";\n  }\n  if (message.includes("email not confirmed")) {\n    return "Please verify your email before signing in. Request a new verification code if needed.";\n  }\n  if (message.includes("already registered") || message.includes("user already exists")) {
     return "An account with this email already exists. Please sign in instead.";
   }
   return error.message || "Something went wrong. Please try again.";
@@ -47,7 +47,7 @@ export class AuthService {
     const code = token.trim();
 
     if (!/^\d{4}$/.test(code)) {
-      throw new Error("Enter the complete 4-digit verification code.");
+      throw new Error("Enter the complete 6-digit verification code.");
     }
 
     const { data, error } = await supabase.auth.verifyOtp({
@@ -92,7 +92,7 @@ export class AuthService {
     if (sessionError) throw new Error(getAuthErrorMessage(sessionError));
     const currentUser = sessionData.session?.user;
     if (!currentUser?.email || !currentUser.email_confirmed_at) {
-      throw new Error("Verify your email with the 4-digit code before creating your account.");
+      throw new Error("Verify your email with the 6-digit code before creating your account.");
     }
 
     const { data, error } = await supabase.auth.updateUser({
