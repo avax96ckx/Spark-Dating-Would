@@ -105,6 +105,17 @@ export class AuthService {
     return mapSupabaseUser(data.user);
   }
 
+  async signInWithGoogle(): Promise<void> {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/`,
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    if (error) throw error;
+  }
+
   async signInWithPassword(email: string, password: string): Promise<AuthUser> {
     const normalizedEmail = validateEmail(email);
     if (!password) throw new Error("Please enter your password.");
