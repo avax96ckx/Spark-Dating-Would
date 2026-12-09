@@ -42,7 +42,7 @@ export class AuthService {
       options: {
         data: {
           username: cleanUsername,
-          phone: cleanPhone,
+          phone: normalizedPhone,
           date_of_birth: dateOfBirth,
         },
       },
