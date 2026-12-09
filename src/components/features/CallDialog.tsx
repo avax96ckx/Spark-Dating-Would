@@ -111,7 +111,7 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
     peerRef.current = pc;
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
     pc.ontrack = event => {
-      const incoming = event.streams[0];
+      const incoming = event.streams[0] || new MediaStream([event.track]);
       if (incoming) {
         remoteStreamRef.current = incoming;
         if (remoteVideoRef.current) remoteVideoRef.current.srcObject = incoming;
@@ -184,7 +184,14 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
       })
       .on("broadcast", { event: "call_offer" }, ({ payload }) => {
         const signal = payload as CallSignal;
-        if (signal.from === userId || signal.callId !== callIdRef.current || !signal.offer) return;
+        if (signal.from === userId || !signal.offer) return;
+        if (callIdRef.current && signal.callId !== callIdRef.current) return;
+        if (!callIdRef.current && statusRef.current === "idle") {
+          callIdRef.current = signal.callId;
+          setCallerName(signal.fromName || peerName);
+          setCallType(signal.type || "audio");
+          setCallStatus("incoming");
+        }
         remoteOfferRef.current = signal.offer;
         setOfferReady(true);
         if (statusRef.current === "incoming") return;
