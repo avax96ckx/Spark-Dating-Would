@@ -59,12 +59,14 @@ function OnboardingGuard({ children }: { children: ReactNode }) {
 function MainAppGuard({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const [profileStatus, setProfileStatus] = useState<"checking" | "complete" | "incomplete" | "error">("checking");
+  const [checkedUserId, setCheckedUserId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
 
     setProfileStatus("checking");
+    setCheckedUserId(null);
     supabase
       .from("user_profiles")
       .select("onboarding_completed")
@@ -74,9 +76,11 @@ function MainAppGuard({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (error) {
           console.error("Could not verify onboarding status:", error);
+          setCheckedUserId(user.id);
           setProfileStatus("error");
           return;
         }
+        setCheckedUserId(user.id);
         setProfileStatus(data?.onboarding_completed ? "complete" : "incomplete");
       });
 
@@ -91,7 +95,7 @@ function MainAppGuard({ children }: { children: ReactNode }) {
     };
   }, [user]);
 
-  if (loading || (user && profileStatus === "checking")) {
+  if (loading || (user && (checkedUserId !== user.id || profileStatus === "checking"))) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400">
         <div className="flex flex-col items-center gap-3">
