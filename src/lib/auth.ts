@@ -17,7 +17,11 @@ export class AuthService {
     const normalizedEmail = validateEmail(email);
     const { error } = await supabase.auth.signInWithOtp({
       email: normalizedEmail,
-      options: { shouldCreateUser: true },
+      options: {
+        shouldCreateUser: true,
+        // Support both numeric OTP templates and email confirmation links.
+        emailRedirectTo: `${window.location.origin}/register?verified=1`,
+      },
     });
     if (error) throw error;
   }
@@ -63,7 +67,7 @@ export class AuthService {
     let age = today.getFullYear() - birthDate.getFullYear();
     const monthDifference = today.getMonth() - birthDate.getMonth();
     if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) age--;
-    if (age < 18) throw new Error("You must be 18 or older to use Spark Dating.");
+    if (age < 18 || age > 100) throw new Error("You must be between 18 and 100 years old to use Spark Dating.");
 
     // The OTP is verified on the previous registration step. Do not consume
     // the same one-time code a second time while saving the password.
