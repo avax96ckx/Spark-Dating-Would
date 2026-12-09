@@ -28,18 +28,8 @@ export class AuthService {
       throw new Error("Enter the complete 6-digit verification code.");
     }
 
-    // OTP verification creates a session. Only trust it when it belongs to
-    // this email and Supabase confirms that the email has actually been verified.
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError) throw sessionError;
-    const sessionUser = sessionData.session?.user;
-    if (
-      sessionUser?.email?.toLowerCase() === normalizedEmail &&
-      Boolean(sessionUser.email_confirmed_at)
-    ) {
-      return;
-    }
-
+    // Always verify the code entered for this registration attempt.
+    // A pre-existing session for the same email must not bypass OTP validation.
     const { data, error } = await supabase.auth.verifyOtp({
       email: normalizedEmail,
       token,
