@@ -56,7 +56,7 @@ function getLastSeen(lastActiveAt: string | null): string {
 }
 
 export function dbProfileToProfile(p: DBProfile): Profile {
-  const age = computeAge(p.date_of_birth, p.age);
+  const age = computeAge(p.date_of_birth ?? null, p.age);
   const online = isOnline(p.last_active_at);
   return {
     id: p.id,
@@ -165,17 +165,13 @@ export async function fetchDiscoveryProfilesSafe(
   // IMPORTANT: Do NOT require photos — photo-less profiles must still appear
   // IMPORTANT: Do NOT filter by looking_for here — use gender filter from UI only
   let query = supabase
-    .from("user_profiles")
+    .from("public_profiles")
     .select(
-      "id, username, first_name, email, age, date_of_birth, bio, photos, " +
+      "id, username, first_name, age, bio, photos, " +
       "interests, country, city, gender, looking_for, relationship_goal, " +
       "verified, last_active_at, show_online_status, languages, occupation, " +
-      "discovery_mode, boosted_until, pause_dating"
+      "discovery_mode, boosted_until"
     )
-    .eq("suspended", false)
-    .eq("banned", false)
-    .is("deleted_at", null)
-    .or("pause_dating.is.null,pause_dating.eq.false")
     .range(page * pageSize, (page + 1) * pageSize - 1)
     .order("last_active_at", { ascending: false });
 
