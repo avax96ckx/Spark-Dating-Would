@@ -130,7 +130,7 @@ function calculateAge(dateOfBirth: string): number {\n  const birth = new Date(`
         .upsert({
           id: user.id,
           email: user.email,
-          username: user.username,
+          username: user.username,\n          date_of_birth: dateOfBirth,
           first_name: data.first_name || null,
           gender: data.gender || null,
           looking_for: data.looking_for || null,
