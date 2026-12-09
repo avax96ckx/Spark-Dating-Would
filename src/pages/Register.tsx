@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, Flame, Calendar, Shield } from "lucide-react";
 import { authService } from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 
 type Step = "age" | "email" | "otp" | "profile";
@@ -66,16 +65,7 @@ export default function Register() {
     if (password.length < 8) return toast.error("Password must be at least 8 characters");
     setLoading(true);
     try {
-      const user = await authService.verifyOtpAndSetPassword(email, otp, password, username);
-
-      // Save date_of_birth from registration into the profile
-      if (dob) {
-        const age = calcAge(dob);
-        await supabase
-          .from("user_profiles")
-          .update({ date_of_birth: dob, age })
-          .eq("id", user.id);
-      }
+      const user = await authService.verifyOtpAndSetPassword(email, otp, password, username, dob);
 
       login(user);
       navigate("/onboarding");
