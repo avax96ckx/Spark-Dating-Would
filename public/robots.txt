@@ -1,9 +1,9 @@
 User-agent: *
 Allow: /
 Disallow: /admin
-Disallow: /admin/*
-Disallow: /api/
+Disallow: /profile
+Disallow: /profile/
+Disallow: /onboarding
 Disallow: /reset-password
-Disallow: /auth/callback
 
 Sitemap: https://sparkdating.app/sitemap.xml
