@@ -135,7 +135,7 @@ export default function Index() {
           <p className="mt-1 text-xs leading-relaxed text-gray-500">Discover people, find shared interests and start a conversation.</p>
         </div>
       </aside>
-      <main className={`min-w-0 flex-1 overflow-hidden ${hideNav ? "pb-0" : "pb-0 lg:pb-0"}`}>
+      <main className={`min-w-0 flex-1 overflow-hidden ${hideNav ? "pb-0" : "pb-14 lg:pb-0"}`}>
         {activeTab === "discover" && (
           <Discover onGoToMessages={() => setActiveTab("messages")} />
         )}
