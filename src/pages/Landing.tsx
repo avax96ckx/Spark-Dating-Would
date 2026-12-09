@@ -1,303 +1,84 @@
-import { Globe, Heart, Shield, Star, ArrowRight, BadgeCheck, Users, MapPin, CheckCircle, Flame } from "lucide-react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { useEffect } from "react";
+import { ArrowRight, BadgeCheck, Check, Compass, Globe2, Heart, HeartHandshake, LockKeyhole, MessageCircle, ShieldCheck, Sparkles, Video, UserRound, Zap } from "lucide-react";
 
-const FEATURES = [
-  {
-    icon: "🌍",
-    title: "Global Connections",
-    desc: "Meet real people from Tanzania, Kenya, UK, USA, Germany, and 60+ countries worldwide.",
-  },
-  {
-    icon: "❤️",
-    title: "Serious Relationships",
-    desc: "Built for people seeking meaningful, long-term connections — not just casual encounters.",
-  },
-  {
-    icon: "🔒",
-    title: "Safe & Verified",
-    desc: "Selfie-based profile verification, anti-scam protection, and 24/7 moderation.",
-  },
-  {
-    icon: "⚡",
-    title: "Smart Matching",
-    desc: "Compatibility scoring based on interests, relationship goals, languages, and more.",
-  },
-  {
-    icon: "💬",
-    title: "Real-Time Chat",
-    desc: "Message your matches instantly with read receipts, reactions, and rich media.",
-  },
-  {
-    icon: "🌐",
-    title: "Multilingual",
-    desc: "Available in English, Swahili, and French — more languages coming soon.",
-  },
+const features = [
+  { icon: Compass, title: "Discover with intention", text: "Explore profiles and find people whose interests, values and relationship goals align with yours.", color: "from-violet-500 to-indigo-500" },
+  { icon: HeartHandshake, title: "Mutual matches", text: "A connection starts when interest goes both ways. Take your time and choose who you want to meet.", color: "from-pink-500 to-rose-500" },
+  { icon: MessageCircle, title: "Meaningful conversations", text: "Chat with your matches in one place and keep your conversations easy to find.", color: "from-fuchsia-500 to-purple-500" },
+  { icon: Video, title: "Meet face to face", text: "When you feel comfortable, move from messages to an audio or video call.", color: "from-orange-500 to-pink-500" },
+  { icon: ShieldCheck, title: "Safety tools", text: "Protect your personal information and use blocking and reporting tools when needed.", color: "from-emerald-500 to-teal-500" },
+  { icon: Globe2, title: "Local and global", text: "Meet people nearby or broaden your horizons and discover connections beyond your city.", color: "from-sky-500 to-blue-500" },
 ];
-
-const STATS = [
-  { value: "60+", label: "Countries" },
-  { value: "18+", label: "Age Minimum" },
-  { value: "100%", label: "Real Profiles" },
-  { value: "Free", label: "To Join" },
+const steps = [
+  ["01", "Create your profile", "Introduce yourself, add photos and share what matters to you."],
+  ["02", "Explore people", "Browse profiles, discover shared interests and show genuine interest."],
+  ["03", "Make a mutual match", "When you both like each other, a new connection can begin."],
+  ["04", "Start a conversation", "Get to know each other and choose when you are ready for a call."],
 ];
-
-const STEPS = [
-  { step: "1", title: "Create Your Profile", desc: "Register with your email, set up your profile with photos and bio." },
-  { step: "2", title: "Discover People", desc: "Browse profiles from your country, Africa, or worldwide. Set your own discovery mode." },
-  { step: "3", title: "Like & Match", desc: "Swipe right to like. When two people like each other, it's a match!" },
-  { step: "4", title: "Start Chatting", desc: "Message your matches directly. No blurring, no paywalls for basic messaging." },
-];
-
-const TESTIMONIALS = [
-  { name: "Amara N.", location: "🇹🇿 Tanzania", text: "I met my fiancé through Spark Dating. He was living in Germany but we connected over our shared love of music." },
-  { name: "David K.", location: "🇬🇧 United Kingdom", text: "The global discovery feature is amazing. I found someone special from Kenya — we've been dating for 8 months." },
-  { name: "Fatima O.", location: "🇳🇬 Nigeria", text: "Unlike other apps, people here are genuinely looking for serious relationships. Verified profiles make a big difference." },
-];
-
+function Brand({ light = false }: { light?: boolean }) {
+  return <span className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl shadow-lg ${light ? "bg-white/15 ring-1 ring-white/25" : "bg-gradient-to-br from-violet-600 via-fuchsia-600 to-rose-500"}`}><Heart className="h-6 w-6 fill-white text-white" strokeWidth={2.4} /></span>;
+}
 export default function Landing() {
   const navigate = useNavigate();
   const { user } = useAuth();
-
-  useEffect(() => {
-    if (user) navigate("/");
-  }, [user, navigate]);
+  useEffect(() => { if (user) navigate("/", { replace: true }); }, [user, navigate]);
 
   return (
-    <div className="min-h-screen bg-white font-sans">
-      {/* Hero */}
-      <section className="relative bg-gradient-to-br from-purple-700 via-pink-600 to-orange-400 overflow-hidden">
-        {/* Decorative circles */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/4" />
-        <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/4" />
-
-        <nav className="relative z-10 flex items-center justify-between max-w-6xl mx-auto px-6 py-5">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-              <Flame size={20} className="text-white" />
-            </div>
-            <span className="text-white font-black text-xl">Spark Dating</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate("/login")}
-              className="text-white/90 font-semibold text-sm hover:text-white transition-colors hidden sm:block"
-            >
-              Sign In
-            </button>
-            <button
-              onClick={() => navigate("/register")}
-              className="bg-white text-purple-700 font-bold text-sm px-5 py-2.5 rounded-full hover:bg-purple-50 transition-colors shadow-lg"
-            >
-              Join Free
-            </button>
-          </div>
+    <main className="min-h-screen overflow-hidden bg-[#fcfbff] text-slate-900">
+      <header className="sticky top-0 z-40 border-b border-violet-100/80 bg-white/85 backdrop-blur-xl">
+        <nav aria-label="Main navigation" className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+          <a href="#home" className="flex items-center gap-3" aria-label="Spark Dating World home"><Brand /><span className="leading-tight"><b className="block text-lg font-black tracking-tight">spark<span className="text-fuchsia-600">.</span></b><small className="block text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">Dating World</small></span></a>
+          <div className="hidden items-center gap-8 md:flex"><a href="#how" className="text-sm font-semibold text-slate-600 hover:text-violet-700">How it works</a><a href="#features" className="text-sm font-semibold text-slate-600 hover:text-violet-700">Features</a><a href="#safety" className="text-sm font-semibold text-slate-600 hover:text-violet-700">Your safety</a></div>
+          <div className="flex items-center gap-2"><button onClick={() => navigate("/login")} className="rounded-full px-3 py-2 text-sm font-bold text-slate-700 hover:bg-violet-50">Log in</button><button onClick={() => navigate("/register")} className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-4 py-2.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-700">Join Spark <ArrowRight size={16}/></button></div>
         </nav>
+      </header>
 
-        <div className="relative z-10 max-w-4xl mx-auto px-6 pt-12 pb-24 text-center">
-          <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-4 py-2 mb-6">
-            <Globe size={14} className="text-white" />
-            <span className="text-white text-sm font-medium">Global · 60+ Countries · Free to Join</span>
+      <section id="home" className="relative isolate bg-[radial-gradient(ellipse_at_10%_10%,rgba(196,181,253,.4),transparent_38%),radial-gradient(ellipse_at_90%_30%,rgba(251,207,232,.55),transparent_34%),linear-gradient(180deg,#fff,#fbf8ff_75%,#fcfbff)]">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.05fr_.95fr] lg:px-8 lg:pb-28 lg:pt-24">
+          <div className="max-w-2xl">
+            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/80 px-4 py-2 text-xs font-bold text-violet-700 shadow-sm sm:text-sm"><Sparkles size={15} className="text-fuchsia-500"/> Real people. Meaningful possibilities.</div>
+            <h1 className="text-[2.75rem] font-black leading-[1.04] tracking-[-.045em] text-slate-950 sm:text-6xl lg:text-[4.35rem]">A better way to <span className="block bg-gradient-to-r from-violet-700 via-fuchsia-600 to-rose-500 bg-clip-text pb-2 text-transparent">meet your person.</span></h1>
+            <p className="mt-6 max-w-xl text-base leading-8 text-slate-600 sm:text-lg">Meaningful connections begin with a real conversation. Discover people, find shared interests and build something at your own pace — in Tanzania and around the world.</p>
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row"><button onClick={() => navigate("/register")} className="inline-flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-violet-700 via-fuchsia-600 to-rose-500 px-7 py-4 text-base font-extrabold text-white shadow-xl shadow-fuchsia-600/20 transition hover:-translate-y-1">Create your free profile <ArrowRight size={19}/></button><button onClick={() => navigate("/login")} className="rounded-2xl border border-slate-200 bg-white px-7 py-4 text-base font-bold text-slate-700 shadow-sm hover:border-violet-200 hover:bg-violet-50">I already have an account</button></div>
+            <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-xs font-semibold text-slate-500 sm:text-sm"><span className="inline-flex items-center gap-2"><Check size={16} className="text-emerald-600"/> Adults 18+ only</span><span className="inline-flex items-center gap-2"><Check size={16} className="text-emerald-600"/> You control your profile</span><span className="inline-flex items-center gap-2"><Check size={16} className="text-emerald-600"/> Start for free</span></div>
           </div>
-          <h1 className="text-4xl md:text-6xl font-black text-white mb-6 leading-tight">
-            Find Your Perfect<br/>
-            <span className="text-yellow-300">Global Match</span>
-          </h1>
-          <p className="text-white/85 text-lg md:text-xl mb-8 max-w-2xl mx-auto leading-relaxed">
-            Serious Relationships. Real People. Global Connections.<br/>
-            Connect with amazing people from Tanzania, across Africa, and worldwide.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <button
-              onClick={() => navigate("/register")}
-              className="bg-white text-purple-700 font-black text-base px-8 py-4 rounded-2xl hover:bg-purple-50 transition-colors shadow-xl flex items-center gap-2 justify-center"
-            >
-              Start for Free <ArrowRight size={18} />
-            </button>
-            <button
-              onClick={() => navigate("/login")}
-              className="bg-white/20 backdrop-blur-sm text-white font-bold text-base px-8 py-4 rounded-2xl hover:bg-white/30 transition-colors border border-white/30"
-            >
-              Sign In
-            </button>
-          </div>
-          <p className="text-white/60 text-sm mt-4">18+ only · Real profiles · No fake matches</p>
-        </div>
-
-        {/* Stats bar */}
-        <div className="relative z-10 bg-white/10 backdrop-blur-sm border-t border-white/20">
-          <div className="max-w-4xl mx-auto px-6 py-4 grid grid-cols-4 gap-4">
-            {STATS.map(({ value, label }) => (
-              <div key={label} className="text-center">
-                <p className="text-white font-black text-xl">{value}</p>
-                <p className="text-white/70 text-xs">{label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section className="py-20 bg-gray-50">
-        <div className="max-w-5xl mx-auto px-6">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-black text-gray-900 mb-3">Why Spark Dating?</h2>
-            <p className="text-gray-500 text-lg max-w-xl mx-auto">Built for people who want real connections across borders.</p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {FEATURES.map(({ icon, title, desc }) => (
-              <div key={title} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                <div className="text-3xl mb-4">{icon}</div>
-                <h3 className="font-bold text-gray-900 text-base mb-2">{title}</h3>
-                <p className="text-gray-500 text-sm leading-relaxed">{desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section className="py-20 bg-white">
-        <div className="max-w-4xl mx-auto px-6">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-black text-gray-900 mb-3">How It Works</h2>
-            <p className="text-gray-500 text-lg">Simple, fast, and designed for real connections.</p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {STEPS.map(({ step, title, desc }) => (
-              <div key={step} className="flex items-start gap-4 p-5 bg-gray-50 rounded-2xl border border-gray-100">
-                <div className="w-10 h-10 gradient-brand rounded-xl flex items-center justify-center flex-shrink-0 shadow-md">
-                  <span className="text-white font-black text-sm">{step}</span>
+          <div className="relative mx-auto w-full max-w-[540px]">
+            <div className="absolute -inset-5 rounded-[3rem] bg-gradient-to-br from-violet-200/70 via-fuchsia-100/60 to-orange-100/70 blur-2xl"/>
+            <div className="relative overflow-hidden rounded-[2.4rem] bg-gradient-to-br from-violet-800 via-fuchsia-700 to-rose-600 p-5 shadow-[0_35px_100px_-35px_rgba(109,40,217,.6)] sm:p-7">
+              <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full border-[36px] border-white/10"/>
+              <div className="relative flex items-center justify-between text-white"><div className="flex items-center gap-2"><Brand light/><b>Spark discovery</b></div><span className="rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-bold ring-1 ring-white/20">A fresh start</span></div>
+              <div className="relative mx-auto mt-7 max-w-[370px] rounded-[2rem] bg-white p-3 shadow-2xl">
+                <div className="relative flex h-[330px] flex-col justify-between overflow-hidden rounded-[1.45rem] bg-[radial-gradient(circle_at_50%_25%,rgba(255,255,255,.9),transparent_18%),linear-gradient(145deg,#fbcfe8,#c4b5fd_52%,#818cf8)] p-5 sm:h-[370px]">
+                  <div className="flex items-center justify-between"><span className="rounded-full bg-white/80 px-3 py-1.5 text-[11px] font-bold text-violet-800">SPARK · DISCOVER</span><span className="rounded-full bg-white/80 p-2 text-rose-500"><Heart size={16} fill="currentColor"/></span></div>
+                  <div className="mx-auto flex h-44 w-44 items-center justify-center rounded-full border-[10px] border-white/60 bg-gradient-to-br from-violet-500 via-fuchsia-500 to-rose-400 shadow-xl sm:h-52 sm:w-52"><UserRound size={100} strokeWidth={1.15} className="text-white/90"/></div>
+                  <div className="rounded-2xl bg-white/85 p-4 backdrop-blur-md"><div className="flex items-center justify-between"><div><p className="text-lg font-black text-slate-900">Your next chapter</p><p className="mt-1 text-xs text-slate-500">Starts with getting to know someone.</p></div><HeartHandshake size={25} className="text-violet-700"/></div></div>
                 </div>
-                <div>
-                  <h3 className="font-bold text-gray-900 text-sm mb-1">{title}</h3>
-                  <p className="text-gray-500 text-sm leading-relaxed">{desc}</p>
-                </div>
+                <div className="flex items-center justify-center gap-5 py-4"><span className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 text-slate-400">×</span><span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-fuchsia-600 text-white shadow-lg"><Heart size={25} fill="currentColor"/></span><span className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 text-violet-500"><Zap size={19}/></span></div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <section className="py-20 bg-purple-50">
-        <div className="max-w-4xl mx-auto px-6">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-black text-gray-900 mb-3">Real Success Stories</h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {TESTIMONIALS.map(({ name, location, text }) => (
-              <div key={name} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-                <div className="flex gap-1 mb-3">
-                  {[0,1,2,3,4].map((i) => <Star key={i} size={14} className="text-yellow-400 fill-yellow-400" />)}
-                </div>
-                <p className="text-gray-600 text-sm leading-relaxed mb-4">"{text}"</p>
-                <div>
-                  <p className="font-bold text-gray-900 text-sm">{name}</p>
-                  <p className="text-gray-400 text-xs">{location}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Global reach */}
-      <section className="py-20 bg-white">
-        <div className="max-w-4xl mx-auto px-6 text-center">
-          <h2 className="text-3xl font-black text-gray-900 mb-3">Truly Global</h2>
-          <p className="text-gray-500 mb-8">Spark Dating connects people from every corner of the world.</p>
-          <div className="flex flex-wrap gap-3 justify-center">
-            {["🇹🇿 Tanzania","🇰🇪 Kenya","🇺🇬 Uganda","🇳🇬 Nigeria","🇬🇭 Ghana","🇿🇦 South Africa",
-              "🇬🇧 UK","🇺🇸 USA","🇨🇦 Canada","🇩🇪 Germany","🇫🇷 France","🇦🇪 UAE",
-              "🇮🇳 India","🇦🇺 Australia","🇧🇷 Brazil","🇸🇬 Singapore","+ 50 more"].map((c) => (
-              <span key={c} className="bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-full text-sm text-gray-700 font-medium">
-                {c}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Safety */}
-      <section className="py-16 bg-green-50">
-        <div className="max-w-3xl mx-auto px-6 text-center">
-          <Shield size={40} className="text-green-600 mx-auto mb-4" />
-          <h2 className="text-2xl font-black text-gray-900 mb-3">Your Safety is Our Priority</h2>
-          <p className="text-gray-600 text-sm leading-relaxed mb-6 max-w-xl mx-auto">
-            Spark Dating takes safety seriously. Every profile is reviewable, scammers are removed quickly, and our verification system ensures real people.
-          </p>
-          <div className="grid grid-cols-3 gap-4">
-            {[
-              { icon: BadgeCheck, label: "Selfie Verification" },
-              { icon: Shield, label: "Anti-Scam Protection" },
-              { icon: Users, label: "24/7 Moderation" },
-            ].map(({ icon: Icon, label }) => (
-              <div key={label} className="bg-white rounded-xl p-3 shadow-sm border border-green-100">
-                <Icon size={20} className="text-green-600 mx-auto mb-1" />
-                <p className="text-xs font-medium text-gray-700">{label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-20 bg-gradient-to-br from-purple-700 via-pink-600 to-orange-400 text-center">
-        <div className="max-w-2xl mx-auto px-6">
-          <h2 className="text-3xl md:text-4xl font-black text-white mb-4">Ready to Find Your Match?</h2>
-          <p className="text-white/80 mb-8 text-lg">Join thousands of people worldwide looking for serious relationships on Spark Dating.</p>
-          <button
-            onClick={() => navigate("/register")}
-            className="bg-white text-purple-700 font-black text-lg px-10 py-4 rounded-2xl hover:bg-purple-50 transition-colors shadow-xl"
-          >
-            🔥 Join Spark Dating — Free
-          </button>
-          <p className="text-white/60 text-sm mt-4">18+ only · No credit card required · Cancel anytime</p>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="bg-gray-900 text-gray-400 py-10">
-        <div className="max-w-5xl mx-auto px-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-8">
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <Flame size={18} className="text-purple-400" />
-                <span className="text-white font-black">Spark Dating</span>
-              </div>
-              <p className="text-xs leading-relaxed">Serious Relationships. Real People. Global Connections.</p>
+              <div className="relative mt-5 flex items-center justify-center gap-2 text-center text-xs font-semibold text-white/80"><LockKeyhole size={13}/> Your choices. Your pace. Your connection.</div>
             </div>
-            <div>
-              <p className="text-white font-semibold text-sm mb-3">Company</p>
-              <div className="space-y-2 text-xs">
-                <a href="/about" className="block hover:text-white transition-colors">About Us</a>
-                <a href="/safety" className="block hover:text-white transition-colors">Safety</a>
-                <a href="/contact" className="block hover:text-white transition-colors">Contact</a>
-              </div>
-            </div>
-            <div>
-              <p className="text-white font-semibold text-sm mb-3">Legal</p>
-              <div className="space-y-2 text-xs">
-                <a href="/terms" className="block hover:text-white transition-colors">Terms of Service</a>
-                <a href="/privacy" className="block hover:text-white transition-colors">Privacy Policy</a>
-              </div>
-            </div>
-            <div>
-              <p className="text-white font-semibold text-sm mb-3">Support</p>
-              <div className="space-y-2 text-xs">
-                <a href="/help" className="block hover:text-white transition-colors">Help Center</a>
-                <a href="/safety" className="block hover:text-white transition-colors">Safety Tips</a>
-              </div>
-            </div>
-          </div>
-          <div className="border-t border-gray-800 pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-xs">
-            <p>© {new Date().getFullYear()} Spark Dating. All rights reserved.</p>
-            <p>Built for global connections 🌍</p>
+            <div className="absolute -left-5 top-1/3 hidden items-center gap-2 rounded-2xl border border-white bg-white px-4 py-3 text-xs font-bold text-slate-700 shadow-xl sm:flex"><BadgeCheck size={18} className="text-emerald-600"/> Safety tools built in</div>
+            <div className="absolute -right-4 bottom-12 hidden items-center gap-2 rounded-2xl border border-white bg-white px-4 py-3 text-xs font-bold text-slate-700 shadow-xl sm:flex"><MessageCircle size={18} className="text-fuchsia-600"/> Start with a hello</div>
           </div>
         </div>
-      </footer>
-    </div>
+      </section>
+
+      <section className="border-y border-violet-100 bg-white"><div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-7 sm:px-6 md:grid-cols-4 lg:px-8">{[{icon:Globe2,title:"Local & global",sub:"Explore beyond borders"},{icon:Heart,title:"Mutual matches",sub:"Interest goes both ways"},{icon:MessageCircle,title:"Private chats",sub:"Talk when you are ready"},{icon:ShieldCheck,title:"Safety tools",sub:"Block and report profiles"}].map(({icon:Icon,title,sub})=><div key={title} className="flex items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-700"><Icon size={20}/></span><span><b className="block text-sm text-slate-800">{title}</b><small className="mt-0.5 block text-xs text-slate-500">{sub}</small></span></div>)}</div></section>
+
+      <section id="features" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+        <div className="mx-auto mb-14 max-w-2xl text-center"><span className="text-xs font-black uppercase tracking-[.22em] text-fuchsia-600">Made for meaningful connections</span><h2 className="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">Everything you need to <span className="text-violet-700">connect better.</span></h2><p className="mt-5 text-base leading-7 text-slate-600">A thoughtful dating experience that helps you move from discovery to conversation, without rushing the process.</p></div>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{features.map(({icon:Icon,title,text,color})=><article key={title} className="group rounded-[1.7rem] border border-slate-200/80 bg-white p-7 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-xl hover:shadow-violet-900/5"><span className={`mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${color} text-white shadow-lg transition group-hover:scale-105`}><Icon size={25}/></span><h3 className="text-lg font-extrabold text-slate-900">{title}</h3><p className="mt-3 text-sm leading-7 text-slate-600">{text}</p></article>)}</div>
+      </section>
+
+      <section id="how" className="bg-[#f5f1ff] py-20 lg:py-24"><div className="mx-auto grid max-w-7xl gap-14 px-4 sm:px-6 lg:grid-cols-[.8fr_1.2fr] lg:px-8"><div className="max-w-lg"><span className="text-xs font-black uppercase tracking-[.22em] text-violet-700">Simple by design</span><h2 className="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">Four steps to a real connection.</h2><p className="mt-5 text-base leading-7 text-slate-600">You do not need a perfect opening line. Start with an honest profile, explore at your own pace and let a good conversation grow.</p><button onClick={()=>navigate("/register")} className="mt-8 inline-flex items-center gap-2 rounded-xl bg-slate-950 px-6 py-3.5 text-sm font-extrabold text-white hover:bg-violet-700">Get started <ArrowRight size={17}/></button></div><div className="grid gap-4 sm:grid-cols-2">{steps.map(([number,title,text])=><article key={number} className="rounded-3xl border border-violet-100 bg-white p-6 shadow-sm"><span className="text-sm font-black tracking-widest text-fuchsia-600">{number}</span><h3 className="mt-5 text-lg font-extrabold text-slate-900">{title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{text}</p></article>)}</div></div></section>
+
+      <section id="safety" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24"><div className="relative overflow-hidden rounded-[2rem] bg-slate-950 px-6 py-12 text-white sm:px-12 lg:px-16"><div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-violet-600/30 blur-3xl"/><div className="relative grid gap-10 lg:grid-cols-[1fr_.8fr] lg:items-center"><div><span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-violet-200"><ShieldCheck size={14}/> Respect is part of every connection</span><h2 className="mt-5 text-3xl font-black tracking-tight sm:text-4xl">Your comfort matters. <span className="text-fuchsia-300">Always.</span></h2><p className="mt-4 max-w-xl text-sm leading-7 text-slate-300">Take time to get to know someone. Keep private details private, meet in public places for first meetings, and use in-app tools if an interaction makes you uncomfortable.</p><button onClick={()=>navigate("/safety")} className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-slate-950 hover:bg-violet-100">Visit Safety Center <ArrowRight size={16}/></button></div><div className="grid gap-3 sm:grid-cols-2">{[{icon:LockKeyhole,title:"Protect your privacy",text:"Share personal details thoughtfully."},{icon:ShieldCheck,title:"Block & report",text:"Take action on unsafe behaviour."},{icon:BadgeCheck,title:"Be authentic",text:"Use accurate photos and details."},{icon:HeartHandshake,title:"Respect boundaries",text:"A good connection is mutual."}].map(({icon:Icon,title,text})=><div key={title} className="rounded-2xl border border-white/10 bg-white/[.07] p-4"><Icon size={21} className="text-fuchsia-300"/><h3 className="mt-3 text-sm font-extrabold">{title}</h3><p className="mt-1 text-xs leading-5 text-slate-400">{text}</p></div>)}</div></div></div></section>
+
+      <section className="px-4 pb-20 sm:px-6 lg:px-8"><div className="mx-auto max-w-6xl rounded-[2rem] bg-gradient-to-r from-violet-700 via-fuchsia-600 to-rose-500 px-6 py-14 text-center shadow-2xl shadow-fuchsia-700/15 sm:px-12"><span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-bold text-white ring-1 ring-white/20"><Sparkles size={14}/> Your story can start here</span><h2 className="mx-auto mt-5 max-w-3xl text-3xl font-black tracking-tight text-white sm:text-5xl">Ready to meet someone worth knowing?</h2><p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-white/85 sm:text-base">Create your profile, discover new people and make room for a meaningful connection.</p><button onClick={()=>navigate("/register")} className="mt-8 inline-flex items-center gap-3 rounded-2xl bg-white px-8 py-4 text-sm font-black text-violet-800 shadow-xl hover:-translate-y-1 hover:bg-violet-50">Join Spark Dating World <ArrowRight size={18}/></button><p className="mt-4 text-xs font-medium text-white/70">For adults aged 18 and over.</p></div></section>
+
+      <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8"><a href="#home" className="flex items-center gap-3"><Brand/><span><b className="block text-slate-900">Spark Dating World</b><small className="block text-xs text-slate-500">Real people. Meaningful connections.</small></span></a><div className="flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-slate-500"><a href="#features" className="hover:text-violet-700">Features</a><a href="#how" className="hover:text-violet-700">How it works</a><a href="/safety" className="hover:text-violet-700">Safety Center</a><button onClick={()=>navigate("/login")} className="hover:text-violet-700">Log in</button></div><p className="text-xs text-slate-400">© {new Date().getFullYear()} Spark Dating World. Adults 18+.</p></div></footer>
+    </main>
   );
 }
