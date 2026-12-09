@@ -309,7 +309,7 @@ export default function Encounters() {
                 {/* Tap photo/info area to open detail — NOT buttons */}
                 <button className="w-full text-left" onClick={() => setDetailProfile(profile)}>
                   <div className="relative h-72">
-                    <img src={profile.photos?.[0] || PLACEHOLDER_PHOTOS[currentIndex % PLACEHOLDER_PHOTOS.length]} alt={profile.name} className="w-full h-full object-cover" />
+                    {profile.photos?.[0] ? <img src={profile.photos[0]} alt={profile.name} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-gradient-to-br from-purple-100 to-pink-100 flex items-center justify-center text-6xl">👤</div>}
                     <div className="gradient-card-overlay absolute inset-0" />
                     {profile.country && (() => { const c = COUNTRIES.find(x => x.code === profile.country); return c ? <div className="absolute top-3 right-3 bg-black/40 backdrop-blur-sm rounded-full px-2 py-1"><span className="text-white text-xs">{c.flag} {c.name}</span></div> : null; })()}
                     <div className="absolute bottom-0 left-0 right-0 p-4">
