@@ -18,16 +18,28 @@ export class AuthService {
     password: string,
     username: string,
     phone: string,
-    dateOfBirth: string
+    dateOfBirth: string,
+    country: string,
+    city: string,
+    gender: string,
+    interestedIn: string,
+    relationshipGoal: string
   ): Promise<AuthUser> {
     const normalizedEmail = validateEmail(email);
     const cleanUsername = username.trim();
-    const cleanPhone = phone.trim();
+    const cleanPhone = phone.replace(/[^0-9]/g, "");
+    const callingCode = ({ Tanzania: "+255", Kenya: "+254", Uganda: "+256", Rwanda: "+250", Burundi: "+257", "DR Congo": "+243", Nigeria: "+234", Ghana: "+233", "South Africa": "+27", Zambia: "+260", Malawi: "+265", Ethiopia: "+251", Somalia: "+252", "United States": "+1", Canada: "+1", "United Kingdom": "+44", India: "+91", "United Arab Emirates": "+971", "Saudi Arabia": "+966", Australia: "+61" } as Record<string, string>)[country];
     if (password.length < 8) throw new Error("Password must be at least 8 characters long.");
     if (!cleanUsername) throw new Error("Please enter a username.");
-    if (!/^\\+?[0-9()\\-\\s]{7,20}$/.test(cleanPhone)) {
-      throw new Error("Please enter a valid phone number, including country code.");
+    if (!callingCode) throw new Error("Please select your country.");
+    // Accept national numbers with or without a leading trunk zero (e.g. 0712...).
+    const nationalPhone = cleanPhone.replace(/^0+/, "");
+    if (!/^\\d{7,12}$/.test(nationalPhone)) {
+      throw new Error("Enter a valid phone number. You can include or omit the first 0.");
     }
+    const normalizedPhone = callingCode + nationalPhone;
+    if (!city.trim()) throw new Error("Please enter your city.");
+    if (!gender || !interestedIn || !relationshipGoal) throw new Error("Please complete your dating preferences.");
 
     const birth = new Date(`${dateOfBirth}T00:00:00`);
     if (!dateOfBirth || Number.isNaN(birth.getTime())) throw new Error("Please enter a valid date of birth.");
@@ -44,6 +56,11 @@ export class AuthService {
           username: cleanUsername,
           phone: normalizedPhone,
           date_of_birth: dateOfBirth,
+          country,
+          city: city.trim(),
+          gender,
+          interested_in: interestedIn,
+          relationship_goal: relationshipGoal,
         },
       },
     });
