@@ -15,6 +15,7 @@ export default function Register() {
   const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get("email") ?? "");
   const [otp, setOtp] = useState("");
   const [emailVerified, setEmailVerified] = useState(false);
+  const [otpProof, setOtpProof] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -75,6 +76,8 @@ export default function Register() {
       toast.success("Verification code sent to your email!");
       setResendCooldown(60);
       setOtp("");
+      setOtpProof("");
+      setEmailVerified(false);
       setStep("otp");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to send code");
@@ -89,7 +92,8 @@ export default function Register() {
     try {
       // Accept either the six-digit code or a confirmation link already opened
       // in this browser. Supabase consumes the code when a link is used.
-      await authService.verifyEmailOtp(email, otp);
+      const proof = await authService.verifyEmailOtp(email, otp);
+      setOtpProof(proof);
       setEmailVerified(true);
       setStep("profile");
     } catch (err: unknown) {
@@ -104,7 +108,7 @@ export default function Register() {
     if (password.length < 8) return toast.error("Password must be at least 8 characters");
     setLoading(true);
     try {
-      const user = await authService.verifyOtpAndSetPassword(email, otp, password, username, dob);
+      const user = await authService.verifyOtpAndSetPassword(email, otpProof, password, username, dob);
 
       login(user);
       navigate("/onboarding");
