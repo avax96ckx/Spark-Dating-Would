@@ -28,8 +28,8 @@ export class AuthService {
 
   async verifyEmailOtp(email: string, token: string): Promise<void> {
     const normalizedEmail = validateEmail(email);
-    if (!/^\d{4}$/.test(token)) {
-      throw new Error("Enter the complete 4-digit verification code.");
+    if (!/^\d{6}$/.test(token)) {
+      throw new Error("Enter the complete 6-digit verification code.");
     }
 
     // Always verify the code entered for this registration attempt.
