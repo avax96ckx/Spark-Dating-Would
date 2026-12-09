@@ -10,7 +10,6 @@ import { fetchUserMatches } from "@/lib/discovery";
 import type { Match, Message } from "@/types";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { toast } from "sonner";
-import CallDialog from "@/components/features/CallDialog";
 
 function ProfileAvatar({ photos, name, className }: { photos?: string[]; name: string; className: string }) {
   const [failed, setFailed] = useState(false);
@@ -61,8 +60,6 @@ export default function Messages({ onChatOpen }: MessagesProps) {
   const [globalPremiumEnabled, setGlobalPremiumEnabled] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
-  const [callMode, setCallMode] = useState<"audio" | "video" | null>(null);
-  const clearCallMode = useCallback(() => setCallMode(null), []);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const typingPollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -352,15 +349,6 @@ export default function Messages({ onChatOpen }: MessagesProps) {
         className="flex flex-col bg-white"
         style={{ height: "100%", maxHeight: "100svh" }}
       >
-        <CallDialog
-          matchId={activeMatch.id}
-          userId={user?.id || ""}
-          peerId={activeMatch.profile.id}
-          peerName={activeMatch.profile.name}
-          initialMode={callMode}
-          onInitialModeHandled={clearCallMode}
-          onClose={clearCallMode}
-        />
         {/* Chat header */}
         <header className="flex items-center gap-3 px-3 pt-12 pb-3 bg-white border-b border-gray-100 shadow-sm flex-shrink-0">
           <button onClick={() => { setActiveMatch(null); loadMatches(); setShowMenu(false); }} className="p-2 hover:bg-gray-100 rounded-full transition-colors flex-shrink-0">
@@ -386,10 +374,10 @@ export default function Messages({ onChatOpen }: MessagesProps) {
             )}
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
-            <button onClick={() => setCallMode("audio")} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Start voice call">
+            <button onClick={() => window.dispatchEvent(new CustomEvent("spark:start-call", { detail: { matchId: activeMatch.id, peerId: activeMatch.profile.id, peerName: activeMatch.profile.name, type: "audio" } }))} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Start voice call">
               <Phone size={18} className="text-purple-600" />
             </button>
-            <button onClick={() => setCallMode("video")} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Start video call">
+            <button onClick={() => window.dispatchEvent(new CustomEvent("spark:start-call", { detail: { matchId: activeMatch.id, peerId: activeMatch.profile.id, peerName: activeMatch.profile.name, type: "video" } }))} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Start video call">
               <Video size={18} className="text-purple-600" />
             </button>
             <div className="relative">
