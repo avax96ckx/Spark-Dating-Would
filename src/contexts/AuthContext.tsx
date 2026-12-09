@@ -18,15 +18,17 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 export function mapSupabaseUser(user: User): AuthUser {
+  const email = user.email ?? "";
   return {
     id: user.id,
-    email: user.email!,
+    email,
     username:
       user.user_metadata?.username ||
       user.user_metadata?.full_name ||
-      user.email!.split("@")[0],
-    avatar: user.user_metadata?.avatar_url || user.user_metadata?.picture,
-    verified: user.user_metadata?.verified || false,
+      email.split("@")[0] ||
+      "Spark User",
+    avatar: user.user_metadata?.avatar_url || user.user_metadata?.picture || undefined,
+    verified: Boolean(user.email_confirmed_at || user.phone_confirmed_at),
   };
 }
 
@@ -45,31 +47,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (mounted && session?.user) login(mapSupabaseUser(session.user));
-      if (mounted) setLoading(false);
-    });
-
+    // INITIAL_SESSION is emitted by Supabase when the persisted session is loaded.
+    // Listening to one source prevents getSession/auth-event races at startup.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
-      if (event === "SIGNED_IN" && session?.user) {
-        login(mapSupabaseUser(session.user));
-        setLoading(false);
-      } else if (event === "SIGNED_OUT") {
-        logout();
-        setLoading(false);
-      } else if (event === "TOKEN_REFRESHED" && session?.user) {
-        login(mapSupabaseUser(session.user));
-      }
+      setUser(session?.user ? mapSupabaseUser(session.user) : null);
+      setLoading(false);
     });
 
     return () => {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [login, logout]);
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout }}>
