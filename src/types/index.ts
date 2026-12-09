@@ -50,6 +50,7 @@ export interface Message {
 export interface AuthUser {
   id: string;
   email: string;
+  phone?: string;
   username: string;
   avatar?: string;
   verified?: boolean;
