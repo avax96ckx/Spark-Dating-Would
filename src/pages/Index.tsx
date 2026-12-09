@@ -66,9 +66,15 @@ export default function Index() {
         .eq("id", user.id);
     };
 
-    loadUnread();
-    const interval = setInterval(loadUnread, 15000);
-    return () => clearInterval(interval);
+    void loadUnread();
+    const interval = setInterval(() => { void loadUnread(); }, 60000);
+    const unreadChannel = supabase.channel(`unread:${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => { void loadUnread(); })
+      .subscribe();
+    return () => {
+      clearInterval(interval);
+      void supabase.removeChannel(unreadChannel);
+    };
   }, [user]);
 
   // Desktop keyboard shortcuts for discover tab (← → ↑)
