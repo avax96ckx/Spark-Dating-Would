@@ -62,7 +62,7 @@ export function dbProfileToProfile(p: DBProfile): Profile {
     id: p.id,
     name: p.first_name || p.username || "Spark User",
     age,
-    distance: Math.floor(Math.random() * 50) + 1,
+    distance: 0, // Unknown until both users opt in to precise location sharing.
     bio: p.bio || "Hey there! I'm using Spark Dating.",
     photos: (p.photos && p.photos.length > 0) ? p.photos : [],
     tags: p.interests?.slice(0, 5) || [],
