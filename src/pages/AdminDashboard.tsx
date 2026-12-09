@@ -142,36 +142,24 @@ export default function AdminDashboard() {
   }, [user]);
 
   const loadStats = useCallback(async () => {
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const weekStart = new Date(now.getTime() - 7 * 24 * 3600 * 1000).toISOString();
-
-    const [total, today, week, matches, reports, verified, premium, suspended, banned, messages] = await Promise.all([
-      supabase.from("user_profiles").select("id", { count: "exact", head: true }),
-      supabase.from("user_profiles").select("id", { count: "exact", head: true }).gte("last_active_at", todayStart),
-      supabase.from("user_profiles").select("id", { count: "exact", head: true }).gte("created_at", weekStart),
-      supabase.from("matches").select("id", { count: "exact", head: true }),
-      supabase.from("reports").select("id", { count: "exact", head: true }).eq("status", "pending"),
-      supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("verified", true),
-      supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("premium", true),
-      supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("suspended", true),
-      supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("banned", true),
-      supabase.from("messages").select("id", { count: "exact", head: true }),
-    ]);
-
+    const { data, error } = await supabase.rpc("get_admin_dashboard_stats");
+    if (error || !data) {
+      toast.error(error?.message || "Could not load dashboard statistics");
+      return;
+    }
     setStats({
-      totalUsers: total.count || 0,
-      activeToday: today.count || 0,
-      newThisWeek: week.count || 0,
-      totalMatches: matches.count || 0,
-      pendingReports: reports.count || 0,
-      verifiedUsers: verified.count || 0,
-      premiumUsers: premium.count || 0,
-      suspendedUsers: suspended.count || 0,
-      bannedUsers: banned.count || 0,
-      totalMessages: messages.count || 0,
+      totalUsers: Number(data.totalUsers || 0),
+      activeToday: Number(data.activeToday || 0),
+      newThisWeek: Number(data.newThisWeek || 0),
+      totalMatches: Number(data.totalMatches || 0),
+      pendingReports: Number(data.pendingReports || 0),
+      verifiedUsers: Number(data.verifiedUsers || 0),
+      premiumUsers: Number(data.premiumUsers || 0),
+      suspendedUsers: Number(data.suspendedUsers || 0),
+      bannedUsers: Number(data.bannedUsers || 0),
+      totalMessages: Number(data.totalMessages || 0),
     });
-  }, []);
+  }, []);;
 
   const loadUsers = useCallback(async (q = "") => {
     let query = supabase
