@@ -199,7 +199,7 @@ export default function Register() {
           <div className="space-y-5">
             <div>
               <h2 className="text-xl font-black text-gray-900 mb-1">Enter the code</h2>
-              <p className="text-sm text-gray-400">Sent to <span className="font-medium text-gray-700">{email}</span>. If you opened the confirmation link in this browser, continue here too.</p>
+              <p className="text-sm text-gray-400">Sent to <span className="font-medium text-gray-700">{email}</span>. Enter the 6-digit code from the email to verify your address.</p>
             </div>
             <input
               type="text"
