@@ -25,7 +25,6 @@ export default function SwipeCard({ profile, onSwipe, onTap, onQuickMessage, isT
   const isDragRef = useRef(false);
   const swipeLockRef = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
-  const swipeLockRef = useRef(false);
 
   const handleSwipe = useCallback((dir: "left" | "right" | "super") => {
     if (!isTop || swipeLockRef.current) return;
@@ -75,14 +74,6 @@ export default function SwipeCard({ profile, onSwipe, onTap, onQuickMessage, isT
     setDragX(0);
     setDragY(0);
     isDragRef.current = false;
-  };
-
-  const onPointerCancel = () => {
-    if (!dragging) return;
-    setDragging(false);
-    isDragRef.current = false;
-    setDragX(0);
-    setDragY(0);
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
