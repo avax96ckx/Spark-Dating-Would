@@ -201,7 +201,14 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     if (!quickMsgProfile || !user || !quickMsgText.trim()) return;
 
     // Check if there's an existing match, otherwise create a like + check
-    const { matched, matchId } = await recordSwipe(user.id, quickMsgProfile.id, "right");
+    let matched = false;
+    let matchId: string | undefined;
+    try {
+      ({ matched, matchId } = await recordSwipe(user.id, quickMsgProfile.id, "right"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send your like. Please try again.");
+      return;
+    }
 
     if (!matched || !matchId) {
       toast("Liked! They'll see your message when you match.", { duration: 3000 });
