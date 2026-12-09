@@ -361,10 +361,10 @@ export default function Messages({ onChatOpen }: MessagesProps) {
             )}
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
-            <button onClick={() => toast("Voice call — coming soon!")} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Voice call">
+            <button onClick={() => window.dispatchEvent(new CustomEvent("spark:start-call", { detail: { matchId: activeMatch.id, peerId: activeMatch.profile.id, peerName: activeMatch.profile.name, type: "audio" } }))} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Start voice call">
               <Phone size={18} className="text-purple-600" />
             </button>
-            <button onClick={() => toast("Video call — coming soon!")} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Video call">
+            <button onClick={() => window.dispatchEvent(new CustomEvent("spark:start-call", { detail: { matchId: activeMatch.id, peerId: activeMatch.profile.id, peerName: activeMatch.profile.name, type: "video" } }))} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Start video call">
               <Video size={18} className="text-purple-600" />
             </button>
             <div className="relative">
