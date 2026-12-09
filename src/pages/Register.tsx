@@ -58,7 +58,7 @@ export default function Register() {
   };
 
   const verifyOtp = async () => {
-    if (!/^\d{4}$/.test(otp)) return toast.error("Please enter the complete 6-digit code");
+    if (!/^\d{6}$/.test(otp)) return toast.error("Please enter the complete 6-digit code");
     setVerifying(true);
     try {
       await authService.verifyEmailOtp(email, otp);
