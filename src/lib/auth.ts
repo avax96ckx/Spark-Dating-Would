@@ -6,7 +6,7 @@ const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 const validateEmail = (email: string) => {
   const normalized = normalizeEmail(email);
-  if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(normalized)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
     throw new Error("Please enter a valid email address.");
   }
   return normalized;
