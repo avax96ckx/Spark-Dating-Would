@@ -7,6 +7,29 @@ import { toast } from "sonner";
 
 type Step = "age" | "account";
 
+const COUNTRY_DIAL_CODES: Record<string, string> = {
+  Tanzania: "+255",
+  Kenya: "+254",
+  Uganda: "+256",
+  Rwanda: "+250",
+  Burundi: "+257",
+  "DR Congo": "+243",
+  Nigeria: "+234",
+  Ghana: "+233",
+  "South Africa": "+27",
+  Zambia: "+260",
+  Malawi: "+265",
+  Ethiopia: "+251",
+  Somalia: "+252",
+  "United States": "+1",
+  Canada: "+1",
+  "United Kingdom": "+44",
+  India: "+91",
+  "United Arab Emirates": "+971",
+  "Saudi Arabia": "+966",
+  Australia: "+61",
+};
+
 export default function Register() {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -166,7 +189,7 @@ export default function Register() {
               <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city (e.g. Mwanza)" autoComplete="address-level2" className={inputClass.replace("pl-11", "pl-4")} />
               <label className="block text-xs font-semibold text-gray-600">Phone number</label>
               <div className="flex gap-2">
-                <div className="shrink-0 rounded-2xl bg-purple-50 px-3 flex items-center text-sm font-bold text-purple-700">{{"Tanzania":"+255","Kenya":"+254","Uganda":"+256","Rwanda":"+250","Burundi":"+257","DR Congo":"+243","Nigeria":"+234","Ghana":"+233","South Africa":"+27","Zambia":"+260","Malawi":"+265","Ethiopia":"+251","Somalia":"+252","United States":"+1","Canada":"+1","United Kingdom":"+44","India":"+91","United Arab Emirates":"+971","Saudi Arabia":"+966","Australia":"+61"}[country]}</div>
+                <div className="shrink-0 rounded-2xl bg-purple-50 px-3 flex items-center text-sm font-bold text-purple-700">{COUNTRY_DIAL_CODES[country] ?? "Select country"}</div>
                 <input type="tel" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter number (e.g. 0712345678)" autoComplete="tel-national" className={inputClass.replace("pl-11", "pl-4")} />
               </div>
               <p className="text-xs text-gray-400">Country code is added automatically. You may type your number with or without the first 0.</p>
