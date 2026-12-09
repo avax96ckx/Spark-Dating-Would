@@ -154,21 +154,6 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
     return stream;
   }, []);
 
-  const acceptOffer = useCallback(async (offer: RTCSessionDescriptionInit, type: CallType) => {
-    const stream = await acquireMedia(type);
-    const pc = createPeer(stream);
-    await pc.setRemoteDescription(new RTCSessionDescription(offer));
-    await flushIce();
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    await sendSignal("call_answer", {
-      callId: callIdRef.current!,
-      from: userId,
-      answer: pc.localDescription?.toJSON(),
-    });
-    setCallStatus("connecting");
-  }, [acquireMedia, createPeer, flushIce, sendSignal, userId]);
-
   useEffect(() => {
     const channel = supabase.channel(`call:${matchId}`, { config: { private: true } });
     channelRef.current = channel;
@@ -390,7 +375,7 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
             {status === "incoming" ? (
               <>
                 <button onClick={() => void declineCall()} className="w-14 h-14 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center" aria-label="Decline call"><PhoneOff /></button>
-                <button onClick={() => void acceptCall()} className="w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-400 flex items-center justify-center" aria-label="Accept call"><PhoneCall /></button>
+                <button onClick={() => void acceptCall()} disabled={!channelReady} className="w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 flex items-center justify-center" aria-label="Accept call"><PhoneCall /></button>
               </>
             ) : status === "error" ? (
               <button onClick={() => finishCall(false)} className="px-6 py-3 rounded-full bg-white/15 hover:bg-white/20 text-sm font-semibold">Close</button>
