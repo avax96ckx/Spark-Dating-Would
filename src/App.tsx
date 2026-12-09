@@ -17,7 +17,7 @@ import Safety from "./pages/Safety";
 import ProfileEdit from "./pages/ProfileEdit";
 import OfflineIndicator from "@/components/features/OfflineIndicator";
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 const queryClient = new QueryClient({
@@ -58,14 +58,40 @@ function OnboardingGuard({ children }: { children: ReactNode }) {
 
 function MainAppGuard({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
+  const [profileStatus, setProfileStatus] = useState<"checking" | "complete" | "incomplete" | "error">("checking");
 
   useEffect(() => {
     if (!user) return;
-    // Update last active
-    supabase.from("user_profiles").update({ last_active_at: new Date().toISOString() }).eq("id", user.id).then(() => {});
+    let cancelled = false;
+
+    setProfileStatus("checking");
+    supabase
+      .from("user_profiles")
+      .select("onboarding_completed")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          console.error("Could not verify onboarding status:", error);
+          setProfileStatus("error");
+          return;
+        }
+        setProfileStatus(data?.onboarding_completed ? "complete" : "incomplete");
+      });
+
+    // Update last active without blocking route access.
+    void supabase
+      .from("user_profiles")
+      .update({ last_active_at: new Date().toISOString() })
+      .eq("id", user.id);
+
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
-  if (loading) {
+  if (loading || (user && profileStatus === "checking")) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400">
         <div className="flex flex-col items-center gap-3">
@@ -76,6 +102,17 @@ function MainAppGuard({ children }: { children: ReactNode }) {
     );
   }
   if (!user) return <Navigate to="/landing" replace />;
+  if (profileStatus === "error") {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 px-6 text-center">
+        <p className="text-white font-semibold">We couldn't verify your profile. Check your connection and try again.</p>
+        <button onClick={() => window.location.reload()} className="rounded-xl bg-white px-5 py-3 font-bold text-purple-700">
+          Try again
+        </button>
+      </div>
+    );
+  }
+  if (profileStatus === "incomplete") return <Navigate to="/onboarding" replace />;
   return <>{children}</>;
 }
 
