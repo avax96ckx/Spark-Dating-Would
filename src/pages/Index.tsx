@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import BottomNav from "@/components/layout/BottomNav";
 import Discover from "./Discover";
@@ -7,9 +7,19 @@ import Messages from "./Messages";
 import Nearby from "./Nearby";
 import Profile from "./Profile";
 import PushPermissionPrompt from "@/components/features/PushPermissionPrompt";
+import CallDialog from "@/components/features/CallDialog";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import type { ActiveTab } from "@/types";
+
+type CallType = "audio" | "video";
+interface CallRequest {
+  matchId: string;
+  peerId: string;
+  peerName: string;
+  type: CallType;
+  incoming?: { callId: string; from: string; fromName?: string; type?: CallType };
+}
 
 export default function Index() {
   const { user } = useAuth();
@@ -17,6 +27,38 @@ export default function Index() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("discover");
   const [totalUnread, setTotalUnread] = useState(0);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
+  const [callRequest, setCallRequest] = useState<CallRequest | null>(null);
+  const clearCall = useCallback(() => setCallRequest(null), []);
+  const noop = useCallback(() => {}, []);
+
+  // Keep a user-specific incoming-call inbox active across all app tabs.
+  useEffect(() => {
+    if (!user) return;
+    const inbox = supabase.channel(`call-inbox:${user.id}`, { config: { private: true } })
+      .on("broadcast", { event: "call_invite" }, ({ payload }) => {
+        const invite = payload as { callId: string; matchId: string; from: string; to: string; fromName?: string; type?: CallType };
+        if (invite.to !== user.id || invite.from === user.id || !invite.matchId || !invite.callId) return;
+        setCallRequest(current => current || {
+          matchId: invite.matchId,
+          peerId: invite.from,
+          peerName: invite.fromName || "Your match",
+          type: invite.type || "audio",
+          incoming: { callId: invite.callId, from: invite.from, fromName: invite.fromName, type: invite.type },
+        });
+      })
+      .subscribe();
+
+    const handleStartCall = (event: Event) => {
+      const detail = (event as CustomEvent<CallRequest>).detail;
+      if (!detail?.matchId || !detail.peerId || !["audio", "video"].includes(detail.type)) return;
+      setCallRequest(current => current || detail);
+    };
+    window.addEventListener("spark:start-call", handleStartCall);
+    return () => {
+      window.removeEventListener("spark:start-call", handleStartCall);
+      void supabase.removeChannel(inbox);
+    };
+  }, [user]);
 
   // Check if onboarding is needed
   useEffect(() => {
@@ -120,6 +162,20 @@ export default function Index() {
         unreadCount={totalUnread}
         hidden={hideNav}
       />
+
+      {callRequest && user && (
+        <CallDialog
+          key={`${callRequest.matchId}:${callRequest.incoming?.callId || "outgoing"}`}
+          matchId={callRequest.matchId}
+          userId={user.id}
+          peerId={callRequest.peerId}
+          peerName={callRequest.peerName}
+          initialMode={callRequest.incoming ? null : callRequest.type}
+          initialIncoming={callRequest.incoming || null}
+          onInitialModeHandled={noop}
+          onClose={clearCall}
+        />
+      )}
 
       {/* Push notification permission prompt */}
       <PushPermissionPrompt />
