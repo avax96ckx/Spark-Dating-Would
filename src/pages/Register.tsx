@@ -33,11 +33,14 @@ export default function Register() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("verified") !== "1" || authLoading) return;
 
-    if (user?.verified && user.email.toLowerCase() === email.trim().toLowerCase()) {
-      // DOB is intentionally re-entered after the email link returns; do not put it in the URL.
+    if (user?.verified && (!email.trim() || user.email.toLowerCase() === email.trim().toLowerCase())) {
+      // Trust the email attached to the verified Supabase session. This also
+      // supports opening the confirmation link in a fresh browser tab.
+      setEmail(user.email);
       setEmailVerified(true);
+      toast.success("Email verified. Continue with your date of birth.");
     } else {
-      toast.error("The confirmation link could not be verified in this browser. Request a new email code or open the link on this device.");
+      toast.error("The confirmation link could not be verified for this registration. Request a new email code and try again.");
     }
     navigate("/register", { replace: true });
   }, [authLoading, user, email, navigate]);
