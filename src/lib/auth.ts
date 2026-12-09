@@ -28,10 +28,15 @@ export class AuthService {
       throw new Error("Enter the complete 6-digit verification code.");
     }
 
-    // A confirmation email can verify the account through a magic link.
-    // That consumes the one-time code but leaves a valid session in this browser.
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (sessionData.session?.user?.email?.toLowerCase() === normalizedEmail) {
+    // OTP verification creates a session. Only trust it when it belongs to
+    // this email and Supabase confirms that the email has actually been verified.
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const sessionUser = sessionData.session?.user;
+    if (
+      sessionUser?.email?.toLowerCase() === normalizedEmail &&
+      Boolean(sessionUser.email_confirmed_at)
+    ) {
       return;
     }
 
@@ -54,9 +59,6 @@ export class AuthService {
     const normalizedEmail = validateEmail(email);
     const normalizedUsername = username.trim();
 
-    if (!/^\d{6}$/.test(token)) {
-      throw new Error("Enter the complete 6-digit verification code.");
-    }
     if (password.length < 8) {
       throw new Error("Password must be at least 8 characters long.");
     }
@@ -73,7 +75,18 @@ export class AuthService {
     if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) age--;
     if (age < 18) throw new Error("You must be 18 or older to use Spark Dating.");
 
-    await this.verifyEmailOtp(normalizedEmail, token);
+    // The OTP is verified on the previous registration step. Do not consume
+    // the same one-time code a second time while saving the password.
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const verifiedSession = sessionData.session;
+    const sessionMatchesEmail =
+      verifiedSession?.user?.email?.toLowerCase() === normalizedEmail &&
+      Boolean(verifiedSession.user.email_confirmed_at);
+
+    if (!sessionMatchesEmail) {
+      await this.verifyEmailOtp(normalizedEmail, token);
+    }
 
     const { data, error } = await supabase.auth.updateUser({
       password,
