@@ -26,7 +26,8 @@ export class AuthService {
     email: string,
     token: string,
     password: string,
-    username: string
+    username: string,
+    dateOfBirth: string
   ): Promise<AuthUser> {
     const normalizedEmail = validateEmail(email);
     const normalizedUsername = username.trim();
@@ -40,6 +41,15 @@ export class AuthService {
     if (normalizedUsername.length < 2 || normalizedUsername.length > 30) {
       throw new Error("Username must be between 2 and 30 characters.");
     }
+    const birthDate = new Date(`${dateOfBirth}T00:00:00`);
+    if (!dateOfBirth || Number.isNaN(birthDate.getTime())) {
+      throw new Error("Please enter a valid date of birth.");
+    }
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDifference = today.getMonth() - birthDate.getMonth();
+    if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) age--;
+    if (age < 18) throw new Error("You must be 18 or older to use Spark Dating.");
 
     const { data: verification, error: verificationError } = await supabase.auth.verifyOtp({
       email: normalizedEmail,
@@ -61,6 +71,8 @@ export class AuthService {
         id: data.user.id,
         email: normalizedEmail,
         username: normalizedUsername,
+        date_of_birth: dateOfBirth,
+        age,
         onboarding_completed: false,
         last_active_at: new Date().toISOString(),
       },
