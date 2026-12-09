@@ -149,7 +149,7 @@ export default function AdminDashboard() {
     const [total, today, week, matches, reports, verified, premium, suspended, banned, messages] = await Promise.all([
       supabase.from("user_profiles").select("id", { count: "exact", head: true }),
       supabase.from("user_profiles").select("id", { count: "exact", head: true }).gte("last_active_at", todayStart),
-      supabase.from("user_profiles").select("id", { count: "exact", head: true }).gte("last_active_at", weekStart),
+      supabase.from("user_profiles").select("id", { count: "exact", head: true }).gte("created_at", weekStart),
       supabase.from("matches").select("id", { count: "exact", head: true }),
       supabase.from("reports").select("id", { count: "exact", head: true }).eq("status", "pending"),
       supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("verified", true),
@@ -204,8 +204,9 @@ export default function AdminDashboard() {
   }, []);
 
   const loadRoles = useCallback(async () => {
-    const { data } = await supabase.from("admin_roles").select("*").order("created_at", { ascending: false });
-    setRoles((data as AdminRole[]) || []);
+    const { data, error } = await supabase.from("admin_roles").select("user_id, role, created_at").order("created_at", { ascending: false });
+    if (error) { toast.error("Could not load admin roles"); return; }
+    setRoles((data || []).map((row) => ({ ...row, id: row.user_id })) as AdminRole[]);
   }, []);
 
   const loadAppSettings = useCallback(async () => {
@@ -220,9 +221,13 @@ export default function AdminDashboard() {
   const saveAppSetting = async (key: string, value: string) => {
     setSavingSettings(true);
     const jsonValue = key.includes("enabled") || key.includes("premium") ? (value === "true" ? true : false) : isNaN(Number(value)) ? `"${value}"` : Number(value);
-    await supabase.from("app_settings").update({ value: jsonValue, updated_at: new Date().toISOString() }).eq("key", key);
-    await logAdminAction("update_app_setting", "app_setting", key, { value });
-    toast.success(`Setting "${key}" updated`);
+    const { error } = await supabase.from("app_settings").upsert({ key, value: jsonValue, updated_at: new Date().toISOString() }, { onConflict: "key" });
+    if (error) {
+      toast.error(error.message || "Could not save setting");
+    } else {
+      await logAdminAction("update_app_setting", "app_setting", key, { value });
+      toast.success(`Setting "${key}" updated`);
+    }
     setSavingSettings(false);
   };
 
@@ -715,7 +720,7 @@ export default function AdminDashboard() {
                     <button
                       onClick={async () => {
                         if (window.confirm("Remove this admin role?")) {
-                          await supabase.from("admin_roles").delete().eq("id", r.id);
+                          await supabase.from("admin_roles").delete().eq("user_id", r.user_id);
                           await logAdminAction("remove_admin_role", "admin_role", r.user_id, { role: r.role });
                           setRoles((prev) => prev.filter((x) => x.id !== r.id));
                           toast.success("Role removed");
