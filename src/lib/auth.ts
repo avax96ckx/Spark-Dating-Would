@@ -17,33 +17,22 @@ export class AuthService {
     const normalizedEmail = validateEmail(email);
     const { error } = await supabase.auth.signInWithOtp({
       email: normalizedEmail,
-      options: {
-        shouldCreateUser: true,
-        // Return confirmation-link users to the registration flow so they can
-        // finish setting their password and profile on the same device.
-        emailRedirectTo: `${window.location.origin}/register?verified=1&email=${encodeURIComponent(normalizedEmail)}`,
-      },
+      options: { shouldCreateUser: true },
     });
     if (error) throw error;
   }
 
   async verifyEmailOtp(email: string, token: string): Promise<void> {
     const normalizedEmail = validateEmail(email);
-
-    // Supabase confirmation links consume their one-time token and establish
-    // a session. Accept only a confirmed session for this exact email.
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError) throw sessionError;
-    const sessionUser = sessionData.session?.user;
-    if (
-      sessionUser?.email?.toLowerCase() === normalizedEmail &&
-      Boolean(sessionUser.email_confirmed_at)
-    ) {
-      return;
+    if (!/^\d{6}$/.test(token)) {
+      throw new Error("Enter the complete 6-digit verification code.");
     }
 
-    if (!/^\d{6}$/.test(token)) {
-      throw new Error("Enter the 6-digit code from your email, or open the confirmation link on this device.");
+    // A confirmation email can verify the account through a magic link.
+    // That consumes the one-time code but leaves a valid session in this browser.
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData.session?.user?.email?.toLowerCase() === normalizedEmail) {
+      return;
     }
 
     const { data, error } = await supabase.auth.verifyOtp({
@@ -52,9 +41,7 @@ export class AuthService {
       type: "email",
     });
     if (error) throw error;
-    if (!data.user?.email_confirmed_at) {
-      throw new Error("Email verification could not be completed. Please try again.");
-    }
+    if (!data.user) throw new Error("Email verification could not be completed.");
   }
 
   async verifyOtpAndSetPassword(
@@ -67,6 +54,9 @@ export class AuthService {
     const normalizedEmail = validateEmail(email);
     const normalizedUsername = username.trim();
 
+    if (!/^\d{6}$/.test(token)) {
+      throw new Error("Enter the complete 6-digit verification code.");
+    }
     if (password.length < 8) {
       throw new Error("Password must be at least 8 characters long.");
     }
@@ -83,7 +73,6 @@ export class AuthService {
     if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) age--;
     if (age < 18) throw new Error("You must be 18 or older to use Spark Dating.");
 
-    // Supports both manual OTP verification and an already-confirmed link session.
     await this.verifyEmailOtp(normalizedEmail, token);
 
     const { data, error } = await supabase.auth.updateUser({
