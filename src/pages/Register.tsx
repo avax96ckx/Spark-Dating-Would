@@ -14,6 +14,11 @@ export default function Register() {
   const [dob, setDob] = useState("");
   const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get("email") ?? "");
   const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState("Tanzania");
+  const [city, setCity] = useState("");
+  const [gender, setGender] = useState("");
+  const [interestedIn, setInterestedIn] = useState("");
+  const [relationshipGoal, setRelationshipGoal] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -44,7 +49,7 @@ export default function Register() {
     if (password.length < 8) return toast.error("Password must be at least 8 characters");
     setLoading(true);
     try {
-      const user = await authService.registerWithPassword(email, password, username, phone, dob);
+      const user = await authService.registerWithPassword(email, password, username, phone, dob, country, city, gender, interestedIn, relationshipGoal);
       login(user);
       toast.success("Account created successfully!");
       navigate("/onboarding");
@@ -119,9 +124,58 @@ export default function Register() {
               <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" autoComplete="email" className={inputClass} />
             </div>
-            <div className="relative">
-              <Phone size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number (e.g. +255...)" autoComplete="tel" className={inputClass} />
+            <div className="space-y-3">
+              <label className="block text-xs font-semibold text-gray-600">Country</label>
+              <select value={country} onChange={(e) => setCountry(e.target.value)} className="w-full rounded-2xl bg-gray-50 px-4 py-3.5 text-sm text-gray-900 outline-none focus:border-purple-400 border-2 border-transparent">
+                <option value="Tanzania">Tanzania (+255)</option>
+<option value="Kenya">Kenya (+254)</option>
+<option value="Uganda">Uganda (+256)</option>
+<option value="Rwanda">Rwanda (+250)</option>
+<option value="Burundi">Burundi (+257)</option>
+<option value="DR Congo">DR Congo (+243)</option>
+<option value="Nigeria">Nigeria (+234)</option>
+<option value="Ghana">Ghana (+233)</option>
+<option value="South Africa">South Africa (+27)</option>
+<option value="Zambia">Zambia (+260)</option>
+<option value="Malawi">Malawi (+265)</option>
+<option value="Ethiopia">Ethiopia (+251)</option>
+<option value="Somalia">Somalia (+252)</option>
+<option value="United States">United States (+1)</option>
+<option value="Canada">Canada (+1)</option>
+<option value="United Kingdom">United Kingdom (+44)</option>
+<option value="India">India (+91)</option>
+<option value="United Arab Emirates">United Arab Emirates (+971)</option>
+<option value="Saudi Arabia">Saudi Arabia (+966)</option>
+<option value="Australia">Australia (+61)</option>
+              </select>
+              <label className="block text-xs font-semibold text-gray-600">City</label>
+              <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city (e.g. Mwanza)" autoComplete="address-level2" className={inputClass.replace("pl-11", "pl-4")} />
+              <label className="block text-xs font-semibold text-gray-600">Phone number</label>
+              <div className="flex gap-2">
+                <div className="shrink-0 rounded-2xl bg-purple-50 px-3 flex items-center text-sm font-bold text-purple-700">{{"Tanzania":"+255","Kenya":"+254","Uganda":"+256","Rwanda":"+250","Burundi":"+257","DR Congo":"+243","Nigeria":"+234","Ghana":"+233","South Africa":"+27","Zambia":"+260","Malawi":"+265","Ethiopia":"+251","Somalia":"+252","United States":"+1","Canada":"+1","United Kingdom":"+44","India":"+91","United Arab Emirates":"+971","Saudi Arabia":"+966","Australia":"+61"}[country]}</div>
+                <input type="tel" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter number (e.g. 0712345678)" autoComplete="tel-national" className={inputClass.replace("pl-11", "pl-4")} />
+              </div>
+              <p className="text-xs text-gray-400">Country code is added automatically. You may type your number with or without the first 0.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Your gender</label>
+                <select value={gender} onChange={(e) => setGender(e.target.value)} className="w-full rounded-2xl bg-gray-50 px-4 py-3.5 text-sm text-gray-900 outline-none">
+                  <option value="">Select gender</option><option value="woman">Woman</option><option value="man">Man</option><option value="non-binary">Non-binary</option><option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Interested in</label>
+                <select value={interestedIn} onChange={(e) => setInterestedIn(e.target.value)} className="w-full rounded-2xl bg-gray-50 px-4 py-3.5 text-sm text-gray-900 outline-none">
+                  <option value="">Select preference</option><option value="women">Women</option><option value="men">Men</option><option value="everyone">Everyone</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">What are you looking for?</label>
+              <select value={relationshipGoal} onChange={(e) => setRelationshipGoal(e.target.value)} className="w-full rounded-2xl bg-gray-50 px-4 py-3.5 text-sm text-gray-900 outline-none">
+                <option value="">Choose relationship goal</option><option value="long-term">Long-term relationship</option><option value="marriage">Marriage</option><option value="dating">Dating</option><option value="friendship">Friendship</option><option value="casual">Casual dating</option>
+              </select>
             </div>
             <div className="relative">
               <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
