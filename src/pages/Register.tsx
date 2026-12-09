@@ -217,6 +217,10 @@ export default function Register() {
             </div>
             <input
               type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{4}"
+              aria-label="Four-digit email verification code"
               value={otp}
               onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))}
               placeholder="0 0 0 0"
