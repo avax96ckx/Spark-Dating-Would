@@ -9,7 +9,7 @@ type Step = "age" | "email" | "otp" | "profile";
 
 export default function Register() {
   const navigate = useNavigate();
-  const { login, user, loading: authLoading } = useAuth();
+  const { login } = useAuth();
   const [step, setStep] = useState<Step>("age");
   const [dob, setDob] = useState("");
   const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get("email") ?? "");
@@ -27,24 +27,6 @@ export default function Register() {
     const timer = window.setTimeout(() => setResendCooldown((value) => Math.max(0, value - 1)), 1000);
     return () => window.clearTimeout(timer);
   }, [resendCooldown]);
-
-  // Confirmation links return here with a verified session and the email used
-  // during signup. Move directly to password/profile setup in that case.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("verified") !== "1" || authLoading) return;
-
-    if (user?.verified && (!email.trim() || user.email.toLowerCase() === email.trim().toLowerCase())) {
-      // Trust the email attached to the verified Supabase session. This also
-      // supports opening the confirmation link in a fresh browser tab.
-      setEmail(user.email);
-      setEmailVerified(true);
-      toast.success("Email verified. Continue with your date of birth.");
-    } else {
-      toast.error("The confirmation link could not be verified for this registration. Request a new email code and try again.");
-    }
-    navigate("/register", { replace: true });
-  }, [authLoading, user, email, navigate]);
 
   // Calculate age from DOB
   function calcAge(dobStr: string): number {
