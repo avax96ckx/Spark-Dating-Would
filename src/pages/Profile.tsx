@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
-  Camera, Edit3, Settings, Star, Heart, Eye, BadgeCheck,
+  Camera, Edit3, Settings, Star, Heart, BadgeCheck,
   Crown, ChevronRight, MapPin, LogOut, Globe,
   Shield, UserX, Plus, X, Check, Briefcase, Zap, AlertTriangle, ShieldCheck, Loader2
 } from "lucide-react";
@@ -12,8 +12,6 @@ import { COUNTRIES, RELATIONSHIP_GOALS, GENDER_OPTIONS, INTEREST_OPTIONS, LANGUA
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-
-const PLACEHOLDER = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80";
 
 interface ProfileData {
   id: string;
@@ -60,7 +58,7 @@ export default function Profile() {
   const [showVerification, setShowVerification] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [stats, setStats] = useState({ views: 0, likes: 0, matches: 0 });
+  const [stats, setStats] = useState({ likes: 0, matches: 0 });
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isPremium, setIsPremium] = useState(false);
@@ -201,7 +199,7 @@ export default function Profile() {
       supabase.from("matches").select("id", { count: "exact", head: true }).or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`).eq("status", "active"),
       supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("read", false),
     ]).then(([likes, matches, notifs]) => {
-      setStats({ views: 0, likes: likes.count || 0, matches: matches.count || 0 });
+      setStats({ likes: likes.count || 0, matches: matches.count || 0 });
       setUnreadNotifications(notifs.count || 0);
     });
   }, [user]);
@@ -222,9 +220,17 @@ export default function Profile() {
 
   const handlePhotoUpload = async (file: File) => {
     if (!user) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("Choose a JPG, PNG or WebP image.");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Image must be 8 MB or smaller.");
+      return;
+    }
     setUploading(true);
     try {
-      const ext = file.name.split(".").pop();
+      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const fileName = `${user.id}/${Date.now()}.${ext}`;
       const { error: uploadError } = await supabase.storage
         .from("profile-photos")
@@ -330,7 +336,6 @@ export default function Profile() {
   }
 
   const displayName = profileData?.first_name || profileData?.username || user?.username || "You";
-  const displayPhoto = profileData?.photos?.[0] || PLACEHOLDER;
   const age = profileData?.age;
 
   const completeness = profileData?.profile_completeness || (() => {
@@ -444,7 +449,9 @@ export default function Profile() {
               ))
             ) : (
               <div className="relative aspect-square rounded-2xl overflow-hidden shadow-sm border-2 border-dashed border-gray-200">
-                <img src={PLACEHOLDER} alt="Profile" className="w-full h-full object-cover opacity-40" />
+                <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-violet-100 via-fuchsia-50 to-rose-100">
+                  <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-3xl font-black uppercase text-violet-600 shadow-sm">{displayName.charAt(0)}</span>
+                </div>
                 <div className="absolute inset-0 flex items-center justify-center">
                   <button
                     onClick={() => fileInputRef.current?.click()}
@@ -590,11 +597,10 @@ export default function Profile() {
       {/* Stats */}
       <div className="mx-5 mt-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
         <p className="text-sm font-semibold text-gray-700 mb-4">Your Stats</p>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 gap-4">
           {[
             { label: "Likes", value: stats.likes, icon: Heart, color: "text-pink-500" },
             { label: "Matches", value: stats.matches, icon: Star, color: "text-yellow-500" },
-            { label: "Views", value: stats.views, icon: Eye, color: "text-purple-600" },
           ].map(({ label, value, icon: Icon, color }) => (
             <div key={label} className="flex flex-col items-center text-center">
               <div className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center mb-2">
