@@ -91,10 +91,18 @@ export default function Messages({ onChatOpen }: MessagesProps) {
   }, [user]);
 
   useEffect(() => {
-    loadMatches();
-    const interval = setInterval(loadMatches, 30000);
-    return () => clearInterval(interval);
-  }, [loadMatches]);
+    if (!user) return;
+    void loadMatches();
+    const interval = setInterval(() => { void loadMatches(); }, 30000);
+    const matchChannel = supabase.channel(`matches:${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `user1_id=eq.${user.id}` }, () => { void loadMatches(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `user2_id=eq.${user.id}` }, () => { void loadMatches(); })
+      .subscribe();
+    return () => {
+      clearInterval(interval);
+      void supabase.removeChannel(matchChannel);
+    };
+  }, [loadMatches, user]);
 
   useEffect(() => {
     if (!user) return;
