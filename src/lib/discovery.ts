@@ -302,26 +302,26 @@ export async function recordSwipe(
     direction,
   }, { onConflict: "swiper_id,swiped_profile_id" });
 
-  if (swipeErr) {
-    console.error("[Discovery] Swipe record error:", swipeErr);
-  }
+  if (swipeErr) throw new Error(`Could not save swipe: ${swipeErr.message}`);
 
   if (direction === "left") {
-    await supabase.from("passes").upsert({
+    const { error: passError } = await supabase.from("passes").upsert({
       from_user_id: swiperId,
       to_user_id: swipedProfileId,
     }, { onConflict: "from_user_id,to_user_id" });
+    if (passError) throw new Error(`Could not save pass: ${passError.message}`);
     return { matched: false };
   }
 
-  await supabase.from("likes").upsert({
+  const { error: likeError } = await supabase.from("likes").upsert({
     from_user_id: swiperId,
     to_user_id: swipedProfileId,
     type: direction === "super" ? "super_like" : "like",
   }, { onConflict: "from_user_id,to_user_id" });
+  if (likeError) throw new Error(`Could not save like: ${likeError.message}`);
 
   // Check for mutual match (DB trigger creates it automatically)
-  const { data: match } = await supabase
+  const { data: match, error: matchError } = await supabase
     .from("matches")
     .select("id")
     .or(
@@ -330,6 +330,7 @@ export async function recordSwipe(
     .eq("status", "active")
     .maybeSingle();
 
+  if (matchError) throw new Error(`Could not check match status: ${matchError.message}`);
   if (match) return { matched: true, matchId: match.id };
   return { matched: false };
 }
