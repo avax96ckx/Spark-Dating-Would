@@ -55,7 +55,7 @@ export default function Messages({ onChatOpen }: MessagesProps) {
   const [translatingId, setTranslatingId] = useState<string | null>(null);
   const [preferredLanguage, setPreferredLanguage] = useState("en");
   const [isTyping, setIsTyping] = useState(false);
-  const [typingDebounce, setTypingDebounce] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const lastTypingSentAtRef = useRef(0);
   const [showMenu, setShowMenu] = useState(false);
   const [isPremium, setIsPremium] = useState(false);
   const [globalPremiumEnabled, setGlobalPremiumEnabled] = useState(true);
@@ -212,9 +212,11 @@ export default function Messages({ onChatOpen }: MessagesProps) {
   const handleInputChange = (value: string) => {
     setNewMessage(value);
     if (!activeMatch) return;
-    if (typingDebounce) clearTimeout(typingDebounce);
-    updateTypingStatus(activeMatch.id);
-    setTypingDebounce(setTimeout(() => {}, 1500));
+    const now = Date.now();
+    if (now - lastTypingSentAtRef.current >= 2000) {
+      lastTypingSentAtRef.current = now;
+      void updateTypingStatus(activeMatch.id);
+    }
   };
 
   const sendMessage = async (text?: string, type = "text", attachmentUrl?: string) => {
