@@ -22,7 +22,8 @@ export default function Register() {
 
   // Calculate age from DOB
   function calcAge(dobStr: string): number {
-    const birth = new Date(dobStr);
+    const birth = new Date(`${dobStr}T00:00:00`);
+    if (Number.isNaN(birth.getTime())) return -1;
     const today = new Date();
     let age = today.getFullYear() - birth.getFullYear();
     const m = today.getMonth() - birth.getMonth();
@@ -33,6 +34,7 @@ export default function Register() {
   const confirmAge = () => {
     if (!dob) return toast.error("Please enter your date of birth");
     const age = calcAge(dob);
+    if (age < 0) return toast.error("Please enter a valid date of birth");
     if (age < 18) {
       toast.error("You must be 18 or older to use Spark Dating");
       return;
@@ -55,13 +57,13 @@ export default function Register() {
   };
 
   const verifyOtp = () => {
-    if (otp.length < 4) return toast.error("Please enter the 4-digit code");
+    if (otp.length !== 6) return toast.error("Please enter the complete 6-digit code");
     setStep("profile");
   };
 
   const createAccount = async () => {
     if (!username.trim()) return toast.error("Please enter a username");
-    if (password.length < 6) return toast.error("Password must be at least 6 characters");
+    if (password.length < 8) return toast.error("Password must be at least 8 characters");
     setLoading(true);
     try {
       const user = await authService.verifyOtpAndSetPassword(email, otp, password, username);
@@ -187,12 +189,12 @@ export default function Register() {
             <input
               type="text"
               value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))}
-              placeholder="0 0 0 0"
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="0 0 0 0 0 0"
               className="w-full text-center text-3xl font-black tracking-[0.5em] py-4 bg-gray-50 rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors"
-              maxLength={4}
+              maxLength={6}
             />
-            <button onClick={verifyOtp} disabled={otp.length < 4} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
+            <button onClick={verifyOtp} disabled={otp.length !== 6} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
               Verify Code <ArrowRight size={18} />
             </button>
             <button onClick={() => setStep("email")} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors py-2">
@@ -221,7 +223,7 @@ export default function Register() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && createAccount()}
-                placeholder="Password (min 6 chars)"
+                placeholder="Password (min 8 chars)"
                 className="w-full pl-11 pr-11 py-3.5 bg-gray-50 rounded-2xl text-gray-900 placeholder-gray-400 outline-none border-2 border-transparent focus:border-purple-400 transition-colors text-sm"
               />
               <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400">
