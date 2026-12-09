@@ -22,6 +22,7 @@ export function mapSupabaseUser(user: User): AuthUser {
   return {
     id: user.id,
     email,
+    phone: typeof user.user_metadata?.phone === "string" ? user.user_metadata.phone : undefined,
     username:
       user.user_metadata?.username ||
       user.user_metadata?.full_name ||
