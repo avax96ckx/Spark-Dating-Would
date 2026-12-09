@@ -10,6 +10,7 @@ import PushPermissionPrompt from "@/components/features/PushPermissionPrompt";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import type { ActiveTab } from "@/types";
+import { Flame, Zap, MessageCircle, MapPin, User } from "lucide-react";
 
 export default function Index() {
   const { user } = useAuth();
@@ -93,13 +94,48 @@ export default function Index() {
   const hideNav = activeTab === "messages" && chatOpen;
 
   return (
-    <div className="flex flex-col h-screen max-w-lg mx-auto bg-white overflow-hidden relative">
+    <div className="flex h-[100dvh] w-full max-w-[1440px] mx-auto bg-white overflow-hidden relative">
       {/* Desktop keyboard shortcuts hint */}
       <div className="hidden lg:block fixed top-2 left-1/2 -translate-x-1/2 z-50 bg-black/70 backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-full pointer-events-none">
         ← Pass · → Like · ↑ Super Like
       </div>
 
-      <main className={`flex-1 overflow-hidden ${hideNav ? "pb-0" : "pb-14"}`}>
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-gray-100 bg-white px-5 py-7">
+        <div className="mb-10 px-2">
+          <div className="flex items-center gap-2">
+            <span className="w-10 h-10 rounded-2xl gradient-brand flex items-center justify-center shadow-md"><Flame size={22} className="text-white" /></span>
+            <div>
+              <p className="text-2xl font-black tracking-tight bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent">spark</p>
+              <p className="text-[10px] text-gray-400 font-semibold tracking-[0.18em] uppercase">Dating World</p>
+            </div>
+          </div>
+        </div>
+        <p className="px-3 mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-gray-400">Explore</p>
+        <nav className="space-y-2">
+          {([
+            { id: "discover", label: "Discover", icon: Flame },
+            { id: "encounters", label: "Encounters", icon: Zap },
+            { id: "messages", label: "Messages", icon: MessageCircle },
+            { id: "nearby", label: "Nearby", icon: MapPin },
+            { id: "profile", label: "My profile", icon: User },
+          ] as const).map(({ id, label, icon: Icon }) => {
+            const selected = activeTab === id;
+            return (
+              <button key={id} onClick={() => { setActiveTab(id); if (id !== "messages") setChatOpen(false); }}
+                className={`relative w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition-all ${selected ? "gradient-brand text-white shadow-md" : "text-gray-500 hover:bg-purple-50 hover:text-purple-700"}`}>
+                <Icon size={19} />
+                <span>{label}</span>
+                {id === "messages" && totalUnread > 0 && <span className={`ml-auto min-w-5 h-5 px-1 rounded-full text-[10px] flex items-center justify-center font-bold ${selected ? "bg-white text-purple-700" : "bg-pink-500 text-white"}`}>{totalUnread > 99 ? "99+" : totalUnread}</span>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="mt-auto rounded-2xl bg-gradient-to-br from-purple-50 to-pink-50 p-4">
+          <p className="text-sm font-bold text-gray-800">Make a real connection</p>
+          <p className="mt-1 text-xs leading-relaxed text-gray-500">Discover people, find shared interests and start a conversation.</p>
+        </div>
+      </aside>
+      <main className={`min-w-0 flex-1 overflow-hidden ${hideNav ? "pb-0" : "pb-0 lg:pb-0"}`}>
         {activeTab === "discover" && (
           <Discover onGoToMessages={() => setActiveTab("messages")} />
         )}
