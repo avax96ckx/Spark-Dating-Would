@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, Flame, Calendar, Shield } from "lucide-react";
 import { authService } from "@/lib/auth";
@@ -9,31 +9,15 @@ type Step = "age" | "email" | "otp" | "profile";
 
 export default function Register() {
   const navigate = useNavigate();
-  const { login, user, loading: authLoading } = useAuth();
+  const { login } = useAuth();
   const [step, setStep] = useState<Step>("age");
   const [dob, setDob] = useState("");
-  const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get("email") ?? "");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
-  const [emailVerified, setEmailVerified] = useState(false);
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-
-  // Confirmation links return here with a verified session and the email used
-  // during signup. Move directly to password/profile setup in that case.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("verified") !== "1" || authLoading) return;
-
-    if (user?.verified && user.email.toLowerCase() === email.trim().toLowerCase()) {
-      // DOB is intentionally re-entered after the email link returns; do not put it in the URL.
-      setEmailVerified(true);
-    } else {
-      toast.error("The confirmation link could not be verified in this browser. Request a new email code or open the link on this device.");
-    }
-    navigate("/register", { replace: true });
-  }, [authLoading, user, email, navigate]);
 
   // Calculate age from DOB
   function calcAge(dobStr: string): number {
@@ -54,7 +38,7 @@ export default function Register() {
       toast.error("You must be 18 or older to use Spark Dating");
       return;
     }
-    setStep(emailVerified ? "profile" : "email");
+    setStep("email");
   };
 
   const sendOtp = async () => {
@@ -78,7 +62,6 @@ export default function Register() {
       // Accept either the six-digit code or a confirmation link already opened
       // in this browser. Supabase consumes the code when a link is used.
       await authService.verifyEmailOtp(email, otp);
-      setEmailVerified(true);
       setStep("profile");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Email verification failed. Request a new code and try again.");
