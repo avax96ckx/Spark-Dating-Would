@@ -11,17 +11,16 @@ import type { Match, Message } from "@/types";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { toast } from "sonner";
 
-const PLACEHOLDER_PHOTOS = [
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80",
-  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&q=80",
-  "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=200&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80",
-];
-
-function getPhoto(photos: string[] | undefined, index: number): string {
-  return photos?.[0] || PLACEHOLDER_PHOTOS[index % PLACEHOLDER_PHOTOS.length];
+function ProfileAvatar({ photos, name, className }: { photos?: string[]; name: string; className: string }) {
+  const [failed, setFailed] = useState(false);
+  const src = photos?.[0];
+  if (src && !failed) {
+    return <img src={src} alt={name} className={className} loading="lazy" onError={() => setFailed(true)} />;
+  }
+  return <div aria-label={name} className={`${className} bg-gradient-to-br from-violet-500 to-pink-500 text-white flex items-center justify-center font-bold`}>
+    {name.trim().slice(0, 1).toUpperCase() || "S"}
+  </div>;
 }
-
 function formatTime(iso: string) {
   const date = new Date(iso);
   const now = new Date();
@@ -55,7 +54,7 @@ export default function Messages({ onChatOpen }: MessagesProps) {
   const [translatingId, setTranslatingId] = useState<string | null>(null);
   const [preferredLanguage, setPreferredLanguage] = useState("en");
   const [isTyping, setIsTyping] = useState(false);
-  const [typingDebounce, setTypingDebounce] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const lastTypingSentAtRef = useRef(0);
   const [showMenu, setShowMenu] = useState(false);
   const [isPremium, setIsPremium] = useState(false);
   const [globalPremiumEnabled, setGlobalPremiumEnabled] = useState(true);
@@ -89,10 +88,18 @@ export default function Messages({ onChatOpen }: MessagesProps) {
   }, [user]);
 
   useEffect(() => {
-    loadMatches();
-    const interval = setInterval(loadMatches, 8000);
-    return () => clearInterval(interval);
-  }, [loadMatches]);
+    if (!user) return;
+    void loadMatches();
+    const interval = setInterval(() => { void loadMatches(); }, 30000);
+    const matchChannel = supabase.channel(`matches:${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `user1_id=eq.${user.id}` }, () => { void loadMatches(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `user2_id=eq.${user.id}` }, () => { void loadMatches(); })
+      .subscribe();
+    return () => {
+      clearInterval(interval);
+      void supabase.removeChannel(matchChannel);
+    };
+  }, [loadMatches, user]);
 
   useEffect(() => {
     if (!user) return;
@@ -176,13 +183,18 @@ export default function Messages({ onChatOpen }: MessagesProps) {
       return;
     }
     pollMessages(activeMatch.id);
-    pollingRef.current = setInterval(() => pollMessages(activeMatch.id), 2000);
+    pollingRef.current = setInterval(() => pollMessages(activeMatch.id), 15000);
     const otherId = activeMatch.profile.id;
     pollTyping(activeMatch.id, otherId);
-    typingPollingRef.current = setInterval(() => pollTyping(activeMatch.id, otherId), 1500);
+    typingPollingRef.current = setInterval(() => pollTyping(activeMatch.id, otherId), 5000);
+    const messageChannel = supabase.channel(`chat:${activeMatch.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `match_id=eq.${activeMatch.id}` }, () => { void pollMessages(activeMatch.id); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "typing_status", filter: `match_id=eq.${activeMatch.id}` }, () => { void pollTyping(activeMatch.id, otherId); })
+      .subscribe();
     return () => {
       if (pollingRef.current) clearInterval(pollingRef.current);
       if (typingPollingRef.current) clearInterval(typingPollingRef.current);
+      void supabase.removeChannel(messageChannel);
     };
   }, [activeMatch, user, pollMessages, pollTyping]);
 
@@ -197,9 +209,11 @@ export default function Messages({ onChatOpen }: MessagesProps) {
   const handleInputChange = (value: string) => {
     setNewMessage(value);
     if (!activeMatch) return;
-    if (typingDebounce) clearTimeout(typingDebounce);
-    updateTypingStatus(activeMatch.id);
-    setTypingDebounce(setTimeout(() => {}, 1500));
+    const now = Date.now();
+    if (now - lastTypingSentAtRef.current >= 2000) {
+      lastTypingSentAtRef.current = now;
+      void updateTypingStatus(activeMatch.id);
+    }
   };
 
   const sendMessage = async (text?: string, type = "text", attachmentUrl?: string) => {
@@ -330,7 +344,6 @@ export default function Messages({ onChatOpen }: MessagesProps) {
   }, [activeMatch, onChatOpen]);
 
   if (activeMatch) {
-    const matchPhoto = getPhoto(activeMatch.profile.photos, 0);
     return (
       <div
         className="flex flex-col bg-white"
@@ -341,7 +354,7 @@ export default function Messages({ onChatOpen }: MessagesProps) {
           <button onClick={() => { setActiveMatch(null); loadMatches(); setShowMenu(false); }} className="p-2 hover:bg-gray-100 rounded-full transition-colors flex-shrink-0">
             <ArrowLeft size={20} className="text-gray-700" />
           </button>
-          <img src={matchPhoto} alt={activeMatch.profile.name} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
+          <ProfileAvatar photos={activeMatch.profile.photos} name={activeMatch.profile.name} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1">
               <h3 className="font-semibold text-gray-900 truncate text-sm">{activeMatch.profile.name}</h3>
@@ -361,10 +374,10 @@ export default function Messages({ onChatOpen }: MessagesProps) {
             )}
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
-            <button onClick={() => toast("Voice call — coming soon!")} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Voice call">
+            <button onClick={() => window.dispatchEvent(new CustomEvent("spark:start-call", { detail: { matchId: activeMatch.id, peerId: activeMatch.profile.id, peerName: activeMatch.profile.name, type: "audio" } }))} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Start voice call">
               <Phone size={18} className="text-purple-600" />
             </button>
-            <button onClick={() => toast("Video call — coming soon!")} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Video call">
+            <button onClick={() => window.dispatchEvent(new CustomEvent("spark:start-call", { detail: { matchId: activeMatch.id, peerId: activeMatch.profile.id, peerName: activeMatch.profile.name, type: "video" } }))} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Start video call">
               <Video size={18} className="text-purple-600" />
             </button>
             <div className="relative">
@@ -416,7 +429,7 @@ export default function Messages({ onChatOpen }: MessagesProps) {
 
             return (
               <div key={msg.id} className={`flex ${isMe ? "justify-end" : "justify-start"} items-end gap-1.5 group`}>
-                {!isMe && <img src={matchPhoto} alt="" className="w-6 h-6 rounded-full object-cover flex-shrink-0" />}
+                {!isMe && <ProfileAvatar photos={activeMatch.profile.photos} name={activeMatch.profile.name} className="w-6 h-6 rounded-full object-cover flex-shrink-0 text-[10px]" />}
                 <div className={`max-w-[75%] flex flex-col gap-0.5 ${isMe ? "items-end" : "items-start"}`}>
                   {replied && (
                     <div className={`text-[11px] px-3 py-1 rounded-xl border-l-2 border-purple-400 bg-purple-50 text-gray-500 truncate max-w-full ${isMe ? "self-end" : "self-start"}`}>
@@ -460,7 +473,7 @@ export default function Messages({ onChatOpen }: MessagesProps) {
 
           {isTyping && (
             <div className="flex justify-start items-end gap-1.5">
-              <img src={matchPhoto} alt="" className="w-6 h-6 rounded-full object-cover" />
+              <ProfileAvatar photos={activeMatch.profile.photos} name={activeMatch.profile.name} className="w-6 h-6 rounded-full object-cover text-[10px]" />
               <div className="bg-gray-100 rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1">
                 {[0,150,300].map(d => <span key={d} className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: `${d}ms` }} />)}
               </div>
@@ -570,7 +583,7 @@ export default function Messages({ onChatOpen }: MessagesProps) {
                 <button key={match.id} onClick={() => setActiveMatch(match)} className="flex flex-col items-center gap-1.5 flex-shrink-0">
                   <div className="relative">
                     <div className={`p-0.5 rounded-full ${match.unread > 0 ? "gradient-brand" : "bg-gray-200"}`}>
-                      <img src={getPhoto(match.profile.photos, idx)} alt={match.profile.name} className="w-13 h-13 rounded-full object-cover border-2 border-white" style={{ width: 52, height: 52 }} />
+                      <ProfileAvatar photos={match.profile.photos} name={match.profile.name} className="w-13 h-13 rounded-full object-cover border-2 border-white" />
                     </div>
                     {match.profile.isOnline && <span className="absolute bottom-0.5 right-0.5 w-3 h-3 bg-green-400 border-2 border-white rounded-full" />}
                   </div>
@@ -586,7 +599,7 @@ export default function Messages({ onChatOpen }: MessagesProps) {
             {filtered.map((match, idx) => (
               <button key={match.id} onClick={() => setActiveMatch(match)} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-50 transition-colors text-left">
                 <div className="relative flex-shrink-0">
-                  <img src={getPhoto(match.profile.photos, idx)} alt={match.profile.name} className="w-13 h-13 rounded-full object-cover" style={{ width: 52, height: 52 }} />
+                  <ProfileAvatar photos={match.profile.photos} name={match.profile.name} className="w-13 h-13 rounded-full object-cover" />
                   {match.profile.isOnline && <span className="absolute bottom-0.5 right-0.5 w-3 h-3 bg-green-400 border-2 border-white rounded-full" />}
                 </div>
                 <div className="flex-1 min-w-0">
