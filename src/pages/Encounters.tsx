@@ -10,13 +10,6 @@ import { toast } from "sonner";
 import ProfileDetailSheet from "@/components/features/ProfileDetailSheet";
 import { COUNTRIES } from "@/constants/countries";
 
-const PLACEHOLDER_PHOTOS = [
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80",
-  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&q=80",
-  "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=80",
-];
-
 const DEFAULT_FILTERS: DiscoveryFilters = {
   ageMin: 18, ageMax: 99, distance: 10000, country: "",
   discoveryMode: "worldwide", gender: "everyone", relationshipGoal: "", verifiedOnly: false,
@@ -63,10 +56,7 @@ export default function Encounters() {
     setLoading(true);
     const result = await fetchDiscoveryProfilesSafe(user.id, DEFAULT_FILTERS, 0, 20);
     if (result.status === "success") {
-      setProfiles(result.profiles.map((p, i) => ({
-        ...p,
-        photos: p.photos.length > 0 ? p.photos : [PLACEHOLDER_PHOTOS[i % PLACEHOLDER_PHOTOS.length]],
-      })));
+      setProfiles(result.profiles);
     } else {
       setProfiles([]);
     }
@@ -121,7 +111,13 @@ export default function Encounters() {
     if (!profileId || !user) return;
 
     const direction = vote === "yes" ? "right" : vote === "super" ? "super" : "left";
-    const { matched } = await recordSwipe(user.id, profileId, direction);
+    let matched = false;
+    try {
+      ({ matched } = await recordSwipe(user.id, profileId, direction));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save your action. Please try again.");
+      return;
+    }
 
     const name = targetId
       ? likedByProfiles.find(p => p.id === targetId)?.name
@@ -213,10 +209,11 @@ export default function Encounters() {
                   <div key={p.id} className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 flex items-center gap-3 p-3">
                     <div className="relative w-14 h-14 rounded-2xl overflow-hidden flex-shrink-0">
                       <img
-                        src={p.photos[0] || PLACEHOLDER_PHOTOS[i % PLACEHOLDER_PHOTOS.length]}
+                        src={p.photos[0] || ""}
                         alt={isBlurred ? "?" : p.name}
-                        className={`w-full h-full object-cover ${isBlurred ? "blur-xl scale-110" : ""}`}
+                        className={`w-full h-full object-cover ${isBlurred ? "blur-xl scale-110" : ""} ${p.photos[0] ? "" : "hidden"}`}
                       />
+                      {!p.photos[0] && <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-100 to-pink-100 text-2xl">👤</div>}
                       {isBlurred && (
                         <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-2xl">
                           <Lock size={18} className="text-white" />
