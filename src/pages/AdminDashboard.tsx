@@ -159,7 +159,7 @@ export default function AdminDashboard() {
       bannedUsers: Number(data.bannedUsers || 0),
       totalMessages: Number(data.totalMessages || 0),
     });
-  }, []);;
+  }, []);
 
   const loadUsers = useCallback(async (q = "") => {
     let query = supabase
