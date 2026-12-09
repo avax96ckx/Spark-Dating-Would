@@ -40,7 +40,6 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
   const [errorText, setErrorText] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [channelReady, setChannelReady] = useState(false);
-  const [offerReady, setOfferReady] = useState(false);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
@@ -49,12 +48,12 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
   const localStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
   const callIdRef = useRef<string | null>(null);
-  const remoteOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const ringTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusRef = useRef<CallStatus>("idle");
   const isCallerRef = useRef(false);
+  const callTypeRef = useRef<CallType>("audio");
 
   const setCallStatus = (next: CallStatus) => {
     statusRef.current = next;
@@ -82,7 +81,6 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     pendingIceRef.current = [];
-    remoteOfferRef.current = null;
     setElapsed(0);
     setMuted(false);
     setCameraOff(false);
@@ -175,15 +173,6 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
     const channel = supabase.channel(`call:${matchId}`, { config: { private: true } });
     channelRef.current = channel;
     channel
-      .on("broadcast", { event: "call_invite" }, ({ payload }) => {
-        const signal = payload as CallSignal;
-        if (signal.to !== userId || signal.from === userId || statusRef.current !== "idle") return;
-        callIdRef.current = signal.callId;
-        setCallerName(signal.fromName || peerName);
-        setCallType(signal.type || "audio");
-        setOfferReady(false);
-        setCallStatus("incoming");
-      })
       .on("broadcast", { event: "call_ready" }, ({ payload }) => {
         const signal = payload as CallSignal;
         if (!isCallerRef.current || signal.from === userId || signal.callId !== callIdRef.current || !peerRef.current) return;
@@ -195,7 +184,7 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
               callId: signal.callId,
               from: userId,
               fromName: peerName,
-              type: callType,
+              type: callTypeRef.current,
               offer: peerRef.current!.localDescription?.toJSON(),
             });
           } catch (error) {
@@ -267,7 +256,7 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
       void supabase.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [matchId, userId, peerName, callType, sendSignal, flushIce, stopMedia]);
+  }, [matchId, userId, peerName, sendSignal, flushIce, stopMedia]);
 
   useEffect(() => {
     if (initialMode && channelReady && statusRef.current === "idle") {
@@ -275,9 +264,10 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
       void (async () => {
         try {
           setCallType(initialMode);
+          callTypeRef.current = initialMode;
           setCallStatus("requesting");
           const stream = await acquireMedia(initialMode);
-          const pc = createPeer(stream);
+          createPeer(stream);
           const callId = crypto.randomUUID();
           callIdRef.current = callId;
           isCallerRef.current = true;
@@ -317,7 +307,8 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
     callIdRef.current = initialIncoming.callId;
     isCallerRef.current = false;
     setCallerName(initialIncoming.fromName || peerName);
-    setCallType(initialIncoming.type || "audio");
+    callTypeRef.current = initialIncoming.type || "audio";
+    setCallType(callTypeRef.current);
     setCallStatus("incoming");
   }, [initialIncoming, peerName]);
 
