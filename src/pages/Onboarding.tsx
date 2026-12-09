@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   ArrowLeft, ArrowRight, Camera, Globe, Heart, MapPin, User, Check, Plus, X,
   Briefcase, BookOpen, Languages, Star
@@ -9,9 +9,9 @@ import { COUNTRIES, CITIES_BY_COUNTRY, RELATIONSHIP_GOALS, GENDER_OPTIONS, INTER
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
-type OnboardStep = "welcome" | "name" | "gender" | "location" | "goal" | "interests" | "languages" | "photo" | "bio" | "done";
+type OnboardStep = "age" | "welcome" | "name" | "gender" | "location" | "goal" | "interests" | "languages" | "photo" | "bio" | "done";
 
-const STEPS: OnboardStep[] = ["welcome", "name", "gender", "location", "goal", "interests", "languages", "photo", "bio", "done"];
+const STEPS: OnboardStep[] = ["age", "welcome", "name", "gender", "location", "goal", "interests", "languages", "photo", "bio", "done"];
 
 interface OnboardData {
   first_name: string;
@@ -26,10 +26,10 @@ interface OnboardData {
   photos: string[];
 }
 
-export default function Onboarding() {
+function calculateAge(dateOfBirth: string): number {\n  const birth = new Date(`${dateOfBirth}T00:00:00`);\n  if (!dateOfBirth || Number.isNaN(birth.getTime())) return -1;\n  const today = new Date();\n  let age = today.getFullYear() - birth.getFullYear();\n  const month = today.getMonth() - birth.getMonth();\n  if (month < 0 || (month === 0 && today.getDate() < birth.getDate())) age--;\n  return age;\n}\n\nexport default function Onboarding() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [step, setStep] = useState<OnboardStep>("welcome");
+  const [step, setStep] = useState<OnboardStep>("age");\n  const [dateOfBirth, setDateOfBirth] = useState("");
   const [data, setData] = useState<OnboardData>({
     first_name: "", gender: "", looking_for: "everyone",
     country: "", city: "", relationship_goal: "",
@@ -38,6 +38,26 @@ export default function Onboarding() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [cityMode, setCityMode] = useState<"select" | "type">("select");
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    supabase
+      .from("user_profiles")
+      .select("date_of_birth")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (!error && data?.date_of_birth && calculateAge(data.date_of_birth) >= 18) {
+          setDateOfBirth(data.date_of_birth);
+          setStep("welcome");
+        } else {
+          setStep("age");
+        }
+      });
+    return () => { active = false; };
+  }, [user]);
 
   const stepIndex = STEPS.indexOf(step);
   const progress = Math.round((stepIndex / (STEPS.length - 1)) * 100);
@@ -97,24 +117,12 @@ export default function Onboarding() {
     if (!user) return;
     setSaving(true);
     try {
-      // Compute age from existing date_of_birth in profile (set during registration)
-      // If not available, keep as 25 placeholder
-      const { data: existingProfile } = await supabase
-        .from("user_profiles")
-        .select("date_of_birth, age")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      let profileAge = 25;
-      if (existingProfile?.date_of_birth) {
-        const birth = new Date(existingProfile.date_of_birth);
-        const today = new Date();
-        let a = today.getFullYear() - birth.getFullYear();
-        const m = today.getMonth() - birth.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) a--;
-        if (a >= 18 && a <= 100) profileAge = a;
-      } else if (existingProfile?.age && existingProfile.age >= 18) {
-        profileAge = existingProfile.age;
+      const profileAge = calculateAge(dateOfBirth);
+      if (profileAge < 18 || profileAge > 100) {
+        toast.error("You must be 18 or older to use Spark Dating.");
+        setStep("age");
+        setSaving(false);
+        return;
       }
 
       const { error } = await supabase
@@ -155,7 +163,7 @@ export default function Onboarding() {
       toast.error("An unexpected error occurred. Please try again.");
       setSaving(false);
     }
-  }, [user, data, navigate]);
+  }, [user, data, dateOfBirth, navigate]);
 
   const countryObj = COUNTRIES.find((c) => c.code === data.country);
   const availableCities = data.country ? (CITIES_BY_COUNTRY[data.country] || []) : [];
@@ -182,6 +190,24 @@ export default function Onboarding() {
         <div className="flex-1 overflow-y-auto no-scrollbar px-6 py-8">
 
           {/* WELCOME */}
+          {step === "age" && (
+            <div className="space-y-5">
+              <div className="w-12 h-12 gradient-brand rounded-2xl flex items-center justify-center mb-5"><span className="text-2xl">🔞</span></div>
+              <h2 className="text-2xl font-black text-gray-900 mb-2">Confirm your age</h2>
+              <p className="text-gray-500 text-sm mb-6">Spark Dating is for adults aged 18 and above. Enter your real date of birth to continue.</p>
+              <input
+                type="date"
+                value={dateOfBirth}
+                max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split("T")[0]}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+                className="w-full px-4 py-4 bg-gray-50 rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors"
+                aria-label="Date of birth"
+              />
+              {dateOfBirth && calculateAge(dateOfBirth) >= 18 && <p className="text-sm text-green-600 font-semibold">Age verified: {calculateAge(dateOfBirth)} years old</p>}
+              {dateOfBirth && calculateAge(dateOfBirth) < 18 && <p className="text-sm text-red-600 font-semibold">You must be 18 or older to use Spark Dating.</p>}
+            </div>
+          )}
+
           {step === "welcome" && (
             <div className="flex flex-col items-center text-center">
               <div className="w-20 h-20 gradient-brand rounded-2xl flex items-center justify-center mb-6 shadow-xl">
@@ -558,7 +584,7 @@ export default function Onboarding() {
           <button
             onClick={step === "done" ? finish : next}
             disabled={
-              (step === "name" && !data.first_name.trim()) ||
+              (step === "age" && calculateAge(dateOfBirth) < 18) ||\n              (step === "name" && !data.first_name.trim()) ||
               (step === "gender" && !data.gender) ||
               (step === "location" && !data.country) ||
               uploading ||
