@@ -80,6 +80,7 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
     remoteStreamRef.current = null;
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+    if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
     pendingIceRef.current = [];
     setElapsed(0);
     setMuted(false);
@@ -257,18 +258,22 @@ export default function CallDialog({ matchId, userId, peerName, peerId, initialM
           callIdRef.current = callId;
           isCallerRef.current = true;
           const inbox = supabase.channel(`call-inbox:${peerId}`, { config: { private: true } });
-          await new Promise<void>((resolve, reject) => {
-            inbox.subscribe((state, error) => {
-              if (state === "SUBSCRIBED") resolve();
-              if (state === "CHANNEL_ERROR" || state === "TIMED_OUT") reject(error || new Error("Could not reach your match."));
+          let inviteResult: string;
+          try {
+            await new Promise<void>((resolve, reject) => {
+              inbox.subscribe((state, error) => {
+                if (state === "SUBSCRIBED") resolve();
+                if (state === "CHANNEL_ERROR" || state === "TIMED_OUT") reject(error || new Error("Could not reach your match."));
+              });
             });
-          });
-          const inviteResult = await inbox.send({
-            type: "broadcast",
-            event: "call_invite",
-            payload: { callId, matchId, from: userId, to: peerId, fromName: peerName, type: initialMode },
-          });
-          await supabase.removeChannel(inbox);
+            inviteResult = await inbox.send({
+              type: "broadcast",
+              event: "call_invite",
+              payload: { callId, matchId, from: userId, to: peerId, fromName: peerName, type: initialMode },
+            });
+          } finally {
+            await supabase.removeChannel(inbox);
+          }
           if (inviteResult !== "ok") throw new Error("Could not notify your match about the call.");
           setCallStatus("ringing");
           ringTimeoutRef.current = setTimeout(() => {
