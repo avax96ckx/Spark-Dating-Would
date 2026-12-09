@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, Flame, Calendar, Shield } from "lucide-react";
 import { authService } from "@/lib/auth";
@@ -18,6 +18,13 @@ export default function Register() {
   const [username, setUsername] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResendCooldown((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
 
   // Calculate age from DOB
   function calcAge(dobStr: string): number {
@@ -43,13 +50,21 @@ export default function Register() {
 
   const sendOtp = async () => {
     if (!email.trim()) return toast.error("Please enter your email");
+    if (resendCooldown > 0) return toast.error(`Please wait ${resendCooldown} seconds before requesting another code.`);
     setLoading(true);
     try {
       await authService.sendOtp(email);
+      setResendCooldown(60);
       toast.success("Verification code sent to your email!");
       setStep("otp");
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to send code");
+      const message = err instanceof Error ? err.message : "Failed to send code";
+      if (/rate.?limit|too many requests|over_email_send_rate_limit/i.test(message)) {
+        setResendCooldown(60);
+        toast.error("Email sending limit reached. Please wait before trying again. Repeated requests will not bypass the email provider limit.");
+      } else {
+        toast.error(message);
+      }
     } finally {
       setLoading(false);
     }
@@ -174,8 +189,8 @@ export default function Register() {
                 autoComplete="email"
               />
             </div>
-            <button onClick={sendOtp} disabled={loading} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
-              {loading ? "Sending..." : "Send Code"} <ArrowRight size={18} />
+            <button onClick={sendOtp} disabled={loading || resendCooldown > 0} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
+              {loading ? "Sending..." : resendCooldown > 0 ? `Wait ${resendCooldown}s` : "Send Code"} <ArrowRight size={18} />
             </button>
           </div>
         )}
