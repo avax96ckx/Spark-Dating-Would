@@ -25,17 +25,19 @@ export class AuthService {
     await this.registrationOtp({ action: "send", email: normalizedEmail });
   }
 
-  async verifyEmailOtp(email: string, token: string): Promise<void> {
+  async verifyEmailOtp(email: string, token: string): Promise<string> {
     const normalizedEmail = validateEmail(email);
     if (!/^\d{4}$/.test(token)) {
       throw new Error("Enter the complete 4-digit verification code.");
     }
-    await this.registrationOtp({ action: "verify", email: normalizedEmail, code: token });
+    const result = await this.registrationOtp({ action: "verify", email: normalizedEmail, code: token });
+    if (typeof result?.proof !== "string" || result.proof.length < 32) throw new Error("Email verification could not be completed. Please try again.");
+    return result.proof;
   }
 
   async verifyOtpAndSetPassword(
     email: string,
-    _token: string,
+    proof: string,
     password: string,
     username: string,
     dateOfBirth: string
@@ -48,6 +50,7 @@ export class AuthService {
       password,
       username: username.trim(),
       dateOfBirth,
+      proof,
     });
     const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
     if (error) throw error;
