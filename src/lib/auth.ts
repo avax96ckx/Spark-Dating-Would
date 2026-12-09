@@ -34,7 +34,7 @@ export class AuthService {
     if (!callingCode) throw new Error("Please select your country.");
     // Accept national numbers with or without a leading trunk zero (e.g. 0712...).
     const nationalPhone = cleanPhone.replace(/^0+/, "");
-    if (!/^\\d{7,12}$/.test(nationalPhone)) {
+    if (!/^\d{7,12}$/.test(nationalPhone)) {
       throw new Error("Enter a valid phone number. You can include or omit the first 0.");
     }
     const normalizedPhone = callingCode + nationalPhone;
