@@ -51,7 +51,7 @@ export class AuthService {
     const normalizedEmail = validateEmail(email);
     const code = token.trim();
 
-    if (!/^\d{4}$/.test(code)) {
+    if (!/^\d{6}$/.test(code)) {
       throw new Error("Enter the complete 6-digit verification code.");
     }
 
