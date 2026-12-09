@@ -48,7 +48,7 @@ export default function Register() {
     try {
       await authService.sendOtp(email);
       setOtp("");
-      toast.success("A 4-digit verification code has been sent to your email!");
+      toast.success("A 6-digit verification code has been sent to your email!");
       setStep("otp");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to send code");
@@ -58,7 +58,7 @@ export default function Register() {
   };
 
   const verifyOtp = async () => {
-    if (!/^\d{4}$/.test(otp)) return toast.error("Please enter the complete 4-digit code");
+    if (!/^\d{4}$/.test(otp)) return toast.error("Please enter the complete 6-digit code");
     setVerifying(true);
     try {
       await authService.verifyEmailOtp(email, otp);
@@ -190,14 +190,14 @@ export default function Register() {
             <input
               type="text"
               value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))}
-              placeholder="0 0 0 0"
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="0 0 0 0 0 0"
               className="w-full text-center text-3xl font-black tracking-[0.5em] py-4 bg-gray-50 rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors"
-              maxLength={4}
+              maxLength={6}
               inputMode="numeric"
               autoComplete="one-time-code"
             />
-            <button onClick={verifyOtp} disabled={otp.length !== 4 || verifying} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
+            <button onClick={verifyOtp} disabled={otp.length !== 6 || verifying} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
               {verifying ? "Verifying..." : "Verify Code"} <ArrowRight size={18} />
             </button>
             <button onClick={sendOtp} disabled={loading} className="w-full text-sm text-purple-600 font-semibold hover:text-purple-700 transition-colors py-2 disabled:opacity-50">
