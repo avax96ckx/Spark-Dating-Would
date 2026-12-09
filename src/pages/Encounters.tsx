@@ -66,34 +66,31 @@ export default function Encounters() {
   const loadLikedBy = useCallback(async () => {
     if (!user) return;
     setLoadingLikedBy(true);
-    const { data } = await supabase
+    const { data: likes, error: likesError } = await supabase
       .from("likes")
-      .select("from_user_id, type, user_profiles!likes_from_user_id_fkey(id, username, first_name, photos, verified, age, date_of_birth, country)")
+      .select("from_user_id, type")
       .eq("to_user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(50);
 
-    if (data) {
-      const mapped = data.map((d: Record<string, unknown>) => {
-        const p = d.user_profiles as Record<string, unknown>;
+    if (!likesError && likes?.length) {
+      const profileIds = [...new Set(likes.map((like) => like.from_user_id))];
+      const { data: profiles } = await supabase
+        .from("public_profiles")
+        .select("id, username, first_name, photos, verified, age, country")
+        .in("id", profileIds);
+      const profileById = new Map((profiles || []).map((profile) => [profile.id, profile]));
+      const mapped = likes.map((like) => {
+        const p = profileById.get(like.from_user_id);
         if (!p) return null;
-        let age = (p.age as number) || 25;
-        if (p.date_of_birth) {
-          const birth = new Date(p.date_of_birth as string);
-          const today = new Date();
-          let a = today.getFullYear() - birth.getFullYear();
-          const m = today.getMonth() - birth.getMonth();
-          if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) a--;
-          age = a;
-        }
         return {
-          id: p.id as string,
-          name: (p.first_name as string) || (p.username as string) || "User",
-          age,
-          photos: (p.photos as string[]) || [],
-          verified: (p.verified as boolean) || false,
-          country: (p.country as string) || "",
-          likeType: (d.type as string) || "like",
+          id: p.id,
+          name: p.first_name || p.username || "User",
+          age: p.age || 25,
+          photos: p.photos || [],
+          verified: p.verified || false,
+          country: p.country || "",
+          likeType: like.type || "like",
         };
       }).filter(Boolean) as LikedByProfile[];
       setLikedByProfiles(mapped);
