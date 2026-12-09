@@ -84,7 +84,7 @@ export default function Register() {
   };
 
   const verifyOtp = async () => {
-    if (otp.length !== 6) return toast.error("Please enter the complete 6-digit code");
+    if (otp.length !== 4) return toast.error("Please enter the complete 4-digit code");
     setLoading(true);
     try {
       // Accept either the six-digit code or a confirmation link already opened
@@ -218,12 +218,12 @@ export default function Register() {
             <input
               type="text"
               value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder="0 0 0 0 0 0"
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              placeholder="0 0 0 0"
               className="w-full text-center text-3xl font-black tracking-[0.5em] py-4 bg-gray-50 rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors"
-              maxLength={6}
+              maxLength={4}
             />
-            <button onClick={verifyOtp} disabled={loading || otp.length !== 6} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
+            <button onClick={verifyOtp} disabled={loading || otp.length !== 4} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
               {loading ? "Verifying..." : "Verify Code"} <ArrowRight size={18} />
             </button>
             <button
