@@ -6,7 +6,7 @@ const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 const validateEmail = (email: string) => {
   const normalized = normalizeEmail(email);
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)) {
+  if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(normalized)) {
     throw new Error("Please enter a valid email address.");
   }
   return normalized;
@@ -42,7 +42,7 @@ export class AuthService {
       return;
     }
 
-    if (!/^\\d{6}$/.test(token)) {
+    if (!/^\d{6}$/.test(token)) {
       throw new Error("Enter the 6-digit code from your email, or open the confirmation link on this device.");
     }
 
