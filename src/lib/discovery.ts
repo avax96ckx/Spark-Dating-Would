@@ -199,7 +199,7 @@ export async function fetchDiscoveryProfilesSafe(
   let filtered: DBProfile[];
   if (usingAgeFilter) {
     filtered = (data as DBProfile[]).filter((p) => {
-      const effectiveAge = computeAge(p.date_of_birth, p.age);
+      const effectiveAge = computeAge(p.date_of_birth ?? null, p.age);
       // If no age data at all, include the user (don't exclude unknowns)
       if (!p.date_of_birth && (p.age === null || p.age === undefined)) return true;
       return effectiveAge >= ageMin && effectiveAge <= ageMax;
