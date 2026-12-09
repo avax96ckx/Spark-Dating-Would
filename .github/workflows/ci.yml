@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, spark-supabase-and-discovery-fixes]
+    branches: [main, spark-supabase-and-discovery-fixes, fix-email-verification-signup-flow]
 
 permissions:
   contents: write
