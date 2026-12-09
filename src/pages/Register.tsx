@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, Flame, Calendar, Shield } from "lucide-react";
 import { authService } from "@/lib/auth";
@@ -9,15 +9,29 @@ type Step = "age" | "email" | "otp" | "profile";
 
 export default function Register() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, user, loading: authLoading } = useAuth();
   const [step, setStep] = useState<Step>("age");
   const [dob, setDob] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get("email") ?? "");
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Confirmation links return here with a verified session and the email used
+  // during signup. Move directly to password/profile setup in that case.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("verified") !== "1" || authLoading) return;
+
+    if (user?.verified && user.email.toLowerCase() === email.trim().toLowerCase()) {
+      setStep("profile");
+    } else {
+      toast.error("The confirmation link could not be verified in this browser. Request a new email code or open the link on this device.");
+    }
+    navigate("/register", { replace: true });
+  }, [authLoading, user, email, navigate]);
 
   // Calculate age from DOB
   function calcAge(dobStr: string): number {
