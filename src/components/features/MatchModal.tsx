@@ -36,11 +36,7 @@ export default function MatchModal({ myPhoto, matchProfile, onClose, onMessage }
           {/* Photos */}
           <div className="flex items-center justify-center gap-4 mb-8">
             <div className="relative">
-              <img
-                src={myPhoto}
-                alt="You"
-                className="w-28 h-28 rounded-full object-cover border-4 border-white shadow-xl"
-              />
+              {myPhoto ? <img src={myPhoto} alt="You" className="w-28 h-28 rounded-full object-cover border-4 border-white shadow-xl" /> : <div className="w-28 h-28 rounded-full border-4 border-white shadow-xl bg-white/20 flex items-center justify-center text-4xl">👤</div>}
               <span className="absolute -bottom-1 -right-1 bg-green-400 rounded-full p-1 border-2 border-white">
                 <Heart size={12} className="text-white fill-white" />
               </span>
@@ -53,11 +49,7 @@ export default function MatchModal({ myPhoto, matchProfile, onClose, onMessage }
             </div>
 
             <div className="relative">
-              <img
-                src={matchProfile.photos[0]}
-                alt={matchProfile.name}
-                className="w-28 h-28 rounded-full object-cover border-4 border-white shadow-xl"
-              />
+              {matchProfile.photos[0] ? <img src={matchProfile.photos[0]} alt={matchProfile.name} className="w-28 h-28 rounded-full object-cover border-4 border-white shadow-xl" /> : <div className="w-28 h-28 rounded-full border-4 border-white shadow-xl bg-white/20 flex items-center justify-center text-4xl">👤</div>}
               <span className="absolute -bottom-1 -right-1 bg-green-400 rounded-full p-1 border-2 border-white">
                 <Heart size={12} className="text-white fill-white" />
               </span>

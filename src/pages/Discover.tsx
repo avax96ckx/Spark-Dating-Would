@@ -11,22 +11,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import type { Profile, DiscoveryFilters } from "@/types";
 import { toast } from "sonner";
 
-const PLACEHOLDER_PHOTOS = [
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80",
-  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&q=80",
-  "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=80",
-  "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&q=80",
-  "https://images.unsplash.com/photo-1488161628813-04466f872be2?w=600&q=80",
-];
-
-function ensurePhoto(profile: Profile, index: number): Profile {
-  if (!profile.photos || profile.photos.length === 0) {
-    return { ...profile, photos: [PLACEHOLDER_PHOTOS[index % PLACEHOLDER_PHOTOS.length]] };
-  }
-  return profile;
-}
-
 interface DiscoverProps {
   onGoToMessages: () => void;
 }
@@ -48,7 +32,7 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
   const { user } = useAuth();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [matchedProfile, setMatchedProfile] = useState<Profile | null>(null);
-  const [myPhoto, setMyPhoto] = useState<string>(PLACEHOLDER_PHOTOS[0]);
+  const [myPhoto, setMyPhoto] = useState<string>("");
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loadError, setLoadError] = useState<string>("");
   const [loadingMore, setLoadingMore] = useState(false);
@@ -121,9 +105,7 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     }
 
     // Success — filter out already-swiped in this session
-    const fresh = result.profiles
-      .filter(p => !allSwipedRef.current.has(p.id))
-      .map((p, i) => ensurePhoto(p, newPage * 15 + i));
+    const fresh = result.profiles.filter(p => !allSwipedRef.current.has(p.id));
 
     console.log("[Discover] Fresh profiles:", fresh.length);
 
@@ -175,6 +157,12 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
         } else if (direction === "super") {
           toast("⭐ Super Like sent!", { description: `${current.name} will see your Super Like`, duration: 2000 });
         }
+      }).catch((error: unknown) => {
+        allSwipedRef.current.delete(current.id);
+        setSwipeHistory(h => h.filter(p => p.id !== current.id));
+        if (direction !== "left") setLikedCount(c => Math.max(0, c - 1));
+        setProfiles(currentProfiles => currentProfiles.some(p => p.id === current.id) ? currentProfiles : [...currentProfiles, current]);
+        toast.error(error instanceof Error ? error.message : "Could not save your swipe. Please try again.");
       });
 
       return prev.slice(0, -1);
@@ -213,7 +201,14 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     if (!quickMsgProfile || !user || !quickMsgText.trim()) return;
 
     // Check if there's an existing match, otherwise create a like + check
-    const { matched, matchId } = await recordSwipe(user.id, quickMsgProfile.id, "right");
+    let matched = false;
+    let matchId: string | undefined;
+    try {
+      ({ matched, matchId } = await recordSwipe(user.id, quickMsgProfile.id, "right"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send your like. Please try again.");
+      return;
+    }
 
     if (!matched || !matchId) {
       toast("Liked! They'll see your message when you match.", { duration: 3000 });

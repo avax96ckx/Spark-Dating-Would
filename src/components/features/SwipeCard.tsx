@@ -23,16 +23,19 @@ export default function SwipeCard({ profile, onSwipe, onTap, onQuickMessage, isT
   const dragStartY = useRef(0);
   const dragStartTime = useRef(0);
   const isDragRef = useRef(false);
+  const swipeLockRef = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const handleSwipe = useCallback((dir: "left" | "right" | "super") => {
-    if (!isTop) return;
+    if (!isTop || swipeLockRef.current) return;
+    swipeLockRef.current = true;
     if (dir !== "super") setSwipeAnim(dir);
     setTimeout(() => {
       onSwipe(dir);
       setSwipeAnim(null);
       setDragX(0);
       setDragY(0);
+      swipeLockRef.current = false;
     }, 280);
   }, [isTop, onSwipe]);
 
@@ -63,6 +66,14 @@ export default function SwipeCard({ profile, onSwipe, onTap, onQuickMessage, isT
     if (Math.abs(dx) > 8) isDragRef.current = true;
     setDragX(dx);
     setDragY(dy * 0.1);
+  };
+
+  const onPointerCancel = () => {
+    if (!isTop) return;
+    setDragging(false);
+    setDragX(0);
+    setDragY(0);
+    isDragRef.current = false;
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -141,7 +152,7 @@ export default function SwipeCard({ profile, onSwipe, onTap, onQuickMessage, isT
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerCancel={onPointerCancel}
     >
       {/* Photo */}
       {photos.length > 0 ? (

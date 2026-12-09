@@ -6,9 +6,9 @@ export interface DBProfile {
   id: string;
   username: string;
   first_name: string | null;
-  email: string;
+  email?: string | null;
   age: number | null;
-  date_of_birth: string | null;
+  date_of_birth?: string | null;
   bio: string | null;
   photos: string[] | null;
   interests: string[] | null;
@@ -56,13 +56,13 @@ function getLastSeen(lastActiveAt: string | null): string {
 }
 
 export function dbProfileToProfile(p: DBProfile): Profile {
-  const age = computeAge(p.date_of_birth, p.age);
+  const age = computeAge(p.date_of_birth ?? null, p.age);
   const online = isOnline(p.last_active_at);
   return {
     id: p.id,
     name: p.first_name || p.username || "Spark User",
     age,
-    distance: Math.floor(Math.random() * 50) + 1,
+    distance: 0, // Unknown until both users opt in to precise location sharing.
     bio: p.bio || "Hey there! I'm using Spark Dating.",
     photos: (p.photos && p.photos.length > 0) ? p.photos : [],
     tags: p.interests?.slice(0, 5) || [],
@@ -165,17 +165,13 @@ export async function fetchDiscoveryProfilesSafe(
   // IMPORTANT: Do NOT require photos — photo-less profiles must still appear
   // IMPORTANT: Do NOT filter by looking_for here — use gender filter from UI only
   let query = supabase
-    .from("user_profiles")
+    .from("public_profiles")
     .select(
-      "id, username, first_name, email, age, date_of_birth, bio, photos, " +
+      "id, username, first_name, age, bio, photos, " +
       "interests, country, city, gender, looking_for, relationship_goal, " +
       "verified, last_active_at, show_online_status, languages, occupation, " +
-      "discovery_mode, boosted_until, pause_dating"
+      "discovery_mode, boosted_until"
     )
-    .eq("suspended", false)
-    .eq("banned", false)
-    .is("deleted_at", null)
-    .or("pause_dating.is.null,pause_dating.eq.false")
     .range(page * pageSize, (page + 1) * pageSize - 1)
     .order("last_active_at", { ascending: false });
 
@@ -302,26 +298,26 @@ export async function recordSwipe(
     direction,
   }, { onConflict: "swiper_id,swiped_profile_id" });
 
-  if (swipeErr) {
-    console.error("[Discovery] Swipe record error:", swipeErr);
-  }
+  if (swipeErr) throw new Error(`Could not save swipe: ${swipeErr.message}`);
 
   if (direction === "left") {
-    await supabase.from("passes").upsert({
+    const { error: passError } = await supabase.from("passes").upsert({
       from_user_id: swiperId,
       to_user_id: swipedProfileId,
     }, { onConflict: "from_user_id,to_user_id" });
+    if (passError) throw new Error(`Could not save pass: ${passError.message}`);
     return { matched: false };
   }
 
-  await supabase.from("likes").upsert({
+  const { error: likeError } = await supabase.from("likes").upsert({
     from_user_id: swiperId,
     to_user_id: swipedProfileId,
     type: direction === "super" ? "super_like" : "like",
   }, { onConflict: "from_user_id,to_user_id" });
+  if (likeError) throw new Error(`Could not save like: ${likeError.message}`);
 
   // Check for mutual match (DB trigger creates it automatically)
-  const { data: match } = await supabase
+  const { data: match, error: matchError } = await supabase
     .from("matches")
     .select("id")
     .or(
@@ -330,18 +326,15 @@ export async function recordSwipe(
     .eq("status", "active")
     .maybeSingle();
 
+  if (matchError) throw new Error(`Could not check match status: ${matchError.message}`);
   if (match) return { matched: true, matchId: match.id };
   return { matched: false };
 }
 
 export async function fetchUserMatches(userId: string): Promise<Match[]> {
-  const { data, error } = await supabase
+  const { data: matchRows, error } = await supabase
     .from("matches")
-    .select(
-      "id, created_at, status, last_message_at, user1_id, user2_id, " +
-      "user1:user_profiles!user1_id(id, username, first_name, photos, verified, last_active_at, show_online_status, country, city, age, date_of_birth, bio, interests, languages), " +
-      "user2:user_profiles!user2_id(id, username, first_name, photos, verified, last_active_at, show_online_status, country, city, age, date_of_birth, bio, interests, languages)"
-    )
+    .select("id, created_at, status, last_message_at, user1_id, user2_id")
     .eq("status", "active")
     .or(`user1_id.eq.${userId},user2_id.eq.${userId}`)
     .order("last_message_at", { ascending: false });
@@ -351,13 +344,28 @@ export async function fetchUserMatches(userId: string): Promise<Match[]> {
     return [];
   }
 
+  const rows = matchRows || [];
+  const otherIds = [...new Set(rows.map((m) => m.user1_id === userId ? m.user2_id : m.user1_id))];
+  if (otherIds.length === 0) return [];
+
+  const { data: profiles, error: profileError } = await supabase
+    .from("public_profiles")
+    .select("id, username, first_name, age, bio, photos, interests, country, city, gender, looking_for, relationship_goal, verified, last_active_at, show_online_status, languages, occupation, discovery_mode, boosted_until, pause_dating")
+    .in("id", otherIds);
+
+  if (profileError) {
+    console.error("[Discovery] Fetch matched profiles error:", profileError);
+    return [];
+  }
+
+  const profileById = new Map((profiles || []).map((p) => [p.id, p]));
   const matches: Match[] = [];
-  for (const m of (data || [])) {
-    const otherUser = m.user1_id === userId ? m.user2 : m.user1;
+  for (const m of rows) {
+    const otherId = m.user1_id === userId ? m.user2_id : m.user1_id;
+    const otherUser = profileById.get(otherId);
     if (!otherUser) continue;
 
     const profile = dbProfileToProfile(otherUser as unknown as DBProfile);
-
     const { count } = await supabase
       .from("messages")
       .select("id", { count: "exact", head: true })
