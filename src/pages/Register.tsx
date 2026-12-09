@@ -55,9 +55,19 @@ export default function Register() {
     }
   };
 
-  const verifyOtp = () => {
+  const verifyOtp = async () => {
     if (otp.length !== 6) return toast.error("Please enter the complete 6-digit code");
-    setStep("profile");
+    setLoading(true);
+    try {
+      // Accept either the six-digit code or a confirmation link already opened
+      // in this browser. Supabase consumes the code when a link is used.
+      await authService.verifyEmailOtp(email, otp);
+      setStep("profile");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Email verification failed. Request a new code and try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const createAccount = async () => {
@@ -174,7 +184,7 @@ export default function Register() {
           <div className="space-y-5">
             <div>
               <h2 className="text-xl font-black text-gray-900 mb-1">Enter the code</h2>
-              <p className="text-sm text-gray-400">Sent to <span className="font-medium text-gray-700">{email}</span></p>
+              <p className="text-sm text-gray-400">Sent to <span className="font-medium text-gray-700">{email}</span>. If you opened the confirmation link in this browser, continue here too.</p>
             </div>
             <input
               type="text"
@@ -184,8 +194,8 @@ export default function Register() {
               className="w-full text-center text-3xl font-black tracking-[0.5em] py-4 bg-gray-50 rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors"
               maxLength={6}
             />
-            <button onClick={verifyOtp} disabled={otp.length !== 6} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
-              Verify Code <ArrowRight size={18} />
+            <button onClick={verifyOtp} disabled={loading || otp.length !== 6} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
+              {loading ? "Verifying..." : "Verify Code"} <ArrowRight size={18} />
             </button>
             <button onClick={() => setStep("email")} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors py-2">
               ← Change email
