@@ -18,6 +18,7 @@ export default function Register() {
   const [username, setUsername] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
 
   // Calculate age from DOB
   function calcAge(dobStr: string): number {
@@ -46,7 +47,8 @@ export default function Register() {
     setLoading(true);
     try {
       await authService.sendOtp(email);
-      toast.success("Verification code sent to your email!");
+      setOtp("");
+      toast.success("A 4-digit verification code has been sent to your email!");
       setStep("otp");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to send code");
@@ -55,9 +57,18 @@ export default function Register() {
     }
   };
 
-  const verifyOtp = () => {
-    if (otp.length !== 6) return toast.error("Please enter the complete 6-digit code");
-    setStep("profile");
+  const verifyOtp = async () => {
+    if (!/^\d{4}$/.test(otp)) return toast.error("Please enter the complete 4-digit code");
+    setVerifying(true);
+    try {
+      await authService.verifyEmailOtp(email, otp);
+      toast.success("Email verified successfully!");
+      setStep("profile");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "The code is invalid or expired. Request a new one.");
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const createAccount = async () => {
@@ -65,7 +76,7 @@ export default function Register() {
     if (password.length < 8) return toast.error("Password must be at least 8 characters");
     setLoading(true);
     try {
-      const user = await authService.verifyOtpAndSetPassword(email, otp, password, username, dob);
+      const user = await authService.completeRegistration(password, username, dob);
 
       login(user);
       navigate("/onboarding");
@@ -179,13 +190,18 @@ export default function Register() {
             <input
               type="text"
               value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder="0 0 0 0 0 0"
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              placeholder="0 0 0 0"
               className="w-full text-center text-3xl font-black tracking-[0.5em] py-4 bg-gray-50 rounded-2xl text-gray-900 outline-none border-2 border-transparent focus:border-purple-400 transition-colors"
-              maxLength={6}
+              maxLength={4}
+              inputMode="numeric"
+              autoComplete="one-time-code"
             />
-            <button onClick={verifyOtp} disabled={otp.length !== 6} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
-              Verify Code <ArrowRight size={18} />
+            <button onClick={verifyOtp} disabled={otp.length !== 4 || verifying} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
+              {verifying ? "Verifying..." : "Verify Code"} <ArrowRight size={18} />
+            </button>
+            <button onClick={sendOtp} disabled={loading} className="w-full text-sm text-purple-600 font-semibold hover:text-purple-700 transition-colors py-2 disabled:opacity-50">
+              {loading ? "Sending new code..." : "Resend code"}
             </button>
             <button onClick={() => setStep("email")} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors py-2">
               ← Change email
