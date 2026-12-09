@@ -26,10 +26,21 @@ interface OnboardData {
   photos: string[];
 }
 
-function calculateAge(dateOfBirth: string): number {\n  const birth = new Date(`${dateOfBirth}T00:00:00`);\n  if (!dateOfBirth || Number.isNaN(birth.getTime())) return -1;\n  const today = new Date();\n  let age = today.getFullYear() - birth.getFullYear();\n  const month = today.getMonth() - birth.getMonth();\n  if (month < 0 || (month === 0 && today.getDate() < birth.getDate())) age--;\n  return age;\n}\n\nexport default function Onboarding() {
+function calculateAge(dateOfBirth: string): number {
+  const birth = new Date(`${dateOfBirth}T00:00:00`);
+  if (!dateOfBirth || Number.isNaN(birth.getTime())) return -1;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const month = today.getMonth() - birth.getMonth();
+  if (month < 0 || (month === 0 && today.getDate() < birth.getDate())) age--;
+  return age;
+}
+
+export default function Onboarding() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [step, setStep] = useState<OnboardStep>("age");\n  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [step, setStep] = useState<OnboardStep>("age");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [data, setData] = useState<OnboardData>({
     first_name: "", gender: "", looking_for: "everyone",
     country: "", city: "", relationship_goal: "",
@@ -130,7 +141,7 @@ function calculateAge(dateOfBirth: string): number {\n  const birth = new Date(`
         .upsert({
           id: user.id,
           email: user.email,
-          username: user.username,\n          date_of_birth: dateOfBirth,
+          username: user.username,
           first_name: data.first_name || null,
           gender: data.gender || null,
           looking_for: data.looking_for || null,
@@ -142,6 +153,7 @@ function calculateAge(dateOfBirth: string): number {\n  const birth = new Date(`
           bio: data.bio || null,
           photos: data.photos.length > 0 ? data.photos : null,
           onboarding_completed: true,
+          date_of_birth: dateOfBirth,
           age: profileAge,
           suspended: false,
           banned: false,
@@ -584,7 +596,8 @@ function calculateAge(dateOfBirth: string): number {\n  const birth = new Date(`
           <button
             onClick={step === "done" ? finish : next}
             disabled={
-              (step === "age" && calculateAge(dateOfBirth) < 18) ||\n              (step === "name" && !data.first_name.trim()) ||
+              (step === "age" && (calculateAge(dateOfBirth) < 18 || calculateAge(dateOfBirth) > 100)) ||
+              (step === "name" && !data.first_name.trim()) ||
               (step === "gender" && !data.gender) ||
               (step === "location" && !data.country) ||
               uploading ||
@@ -606,7 +619,7 @@ function calculateAge(dateOfBirth: string): number {\n  const birth = new Date(`
               </>
             )}
           </button>
-          {step !== "welcome" && step !== "done" && step !== "name" && (
+          {step !== "age" && step !== "welcome" && step !== "done" && step !== "name" && (
             <button onClick={next} className="w-full text-gray-400 text-sm py-3 hover:text-gray-600 transition-colors">
               Skip this step
             </button>

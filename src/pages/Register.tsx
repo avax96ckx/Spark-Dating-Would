@@ -19,13 +19,6 @@ export default function Register() {
   const [username, setUsername] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = window.setTimeout(() => setResendCooldown((value) => Math.max(0, value - 1)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [resendCooldown]);
 
   // Confirmation links return here with a verified session and the email used
   // during signup. Move directly to password/profile setup in that case.
@@ -70,8 +63,6 @@ export default function Register() {
     try {
       await authService.sendOtp(email);
       toast.success("Verification code sent to your email!");
-      setResendCooldown(60);
-      setOtp("");
       setStep("otp");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to send code");
@@ -222,13 +213,6 @@ export default function Register() {
             />
             <button onClick={verifyOtp} disabled={loading || otp.length !== 6} className="w-full gradient-brand text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity disabled:opacity-60">
               {loading ? "Verifying..." : "Verify Code"} <ArrowRight size={18} />
-            </button>
-            <button
-              onClick={sendOtp}
-              disabled={loading || resendCooldown > 0}
-              className="w-full text-sm text-purple-600 hover:text-purple-700 disabled:text-gray-400 transition-colors py-1"
-            >
-              {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Resend verification code"}
             </button>
             <button onClick={() => setStep("email")} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors py-2">
               ← Change email
