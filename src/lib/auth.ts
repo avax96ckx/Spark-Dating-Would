@@ -13,68 +13,58 @@ const validateEmail = (email: string) => {
 };
 
 export class AuthService {
-  private async registrationOtp(payload: Record<string, string>) {
-    const { data, error } = await supabase.functions.invoke("spark-registration-otp", { body: payload });
-    if (error) {
-      // Supabase wraps non-2xx Edge Function responses in FunctionsHttpError.
-      // Read the response body so the user sees the actual server-side reason.
-      const context = (error as { context?: unknown }).context;
-      if (context instanceof Response) {
-        try {
-          const body = await context.clone().json();
-          if (typeof body?.error === "string" && body.error.trim()) {
-            throw new Error(body.error);
-          }
-        } catch (bodyError) {
-          if (bodyError instanceof Error && bodyError.message !== "Unexpected end of JSON input") {
-            if (bodyError.message !== error.message) throw bodyError;
-          }
-        }
-        if (context.status === 503) {
-          throw new Error("Usajili haujawezeshwa kutuma email bado. Tafadhali wasiliana na msimamizi.");
-        }
-      }
-      throw new Error(error.message || "Imeshindikana kuwasiliana na huduma ya usajili.");
-    }
-    if (data?.error) throw new Error(data.error);
-    return data;
-  }
-
-  async sendOtp(email: string) {
-    const normalizedEmail = validateEmail(email);
-    await this.registrationOtp({ action: "send", email: normalizedEmail });
-  }
-
-  async verifyEmailOtp(email: string, token: string): Promise<string> {
-    const normalizedEmail = validateEmail(email);
-    if (!/^\d{4}$/.test(token)) {
-      throw new Error("Enter the complete 4-digit verification code.");
-    }
-    const result = await this.registrationOtp({ action: "verify", email: normalizedEmail, code: token });
-    if (typeof result?.proof !== "string" || result.proof.length < 32) throw new Error("Email verification could not be completed. Please try again.");
-    return result.proof;
-  }
-
-  async verifyOtpAndSetPassword(
+  async registerWithPassword(
     email: string,
-    proof: string,
     password: string,
     username: string,
+    phone: string,
     dateOfBirth: string
   ): Promise<AuthUser> {
     const normalizedEmail = validateEmail(email);
+    const cleanUsername = username.trim();
+    const cleanPhone = phone.trim();
     if (password.length < 8) throw new Error("Password must be at least 8 characters long.");
-    await this.registrationOtp({
-      action: "complete",
+    if (!cleanUsername) throw new Error("Please enter a username.");
+    if (!/^\\+?[0-9()\\-\\s]{7,20}$/.test(cleanPhone)) {
+      throw new Error("Please enter a valid phone number, including country code.");
+    }
+
+    const birth = new Date(`${dateOfBirth}T00:00:00`);
+    if (!dateOfBirth || Number.isNaN(birth.getTime())) throw new Error("Please enter a valid date of birth.");
+    const today = new Date();
+    let age = today.getFullYear() - birth.getFullYear();
+    if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--;
+    if (age < 18) throw new Error("You must be 18 or older to use Spark Dating.");
+
+    const { data, error } = await supabase.auth.signUp({
       email: normalizedEmail,
       password,
-      username: username.trim(),
-      dateOfBirth,
-      proof,
+      options: {
+        data: {
+          username: cleanUsername,
+          phone: cleanPhone,
+          date_of_birth: dateOfBirth,
+        },
+      },
     });
-    const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
     if (error) throw error;
-    if (!data.user) throw new Error("Your account was created, but sign in could not be completed.");
+    if (!data.user) throw new Error("Account creation failed. Please try again.");
+    if (!data.session) {
+      throw new Error("Akaunti imeundwa lakini Supabase bado inahitaji uthibitisho wa email. Zima Email confirmations kwenye Supabase Dashboard > Authentication > Providers > Email ili usajili na kuingia vifanye kazi bila OTP.");
+    }
+
+    const { error: profileError } = await supabase.from("user_profiles").upsert({
+      id: data.user.id,
+      email: normalizedEmail,
+      username: cleanUsername,
+      date_of_birth: dateOfBirth,
+      age,
+    }, { onConflict: "id", ignoreDuplicates: true });
+    if (profileError) {
+      // The auth account is valid; profile onboarding can complete the profile later.
+      console.warn("Initial profile creation deferred to onboarding:", profileError.message);
+    }
+
     return mapSupabaseUser(data.user);
   }
 
