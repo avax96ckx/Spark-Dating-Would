@@ -22,6 +22,28 @@ export class AuthService {
     if (error) throw error;
   }
 
+  async verifyEmailOtp(email: string, token: string): Promise<void> {
+    const normalizedEmail = validateEmail(email);
+    if (!/^\d{6}$/.test(token)) {
+      throw new Error("Enter the complete 6-digit verification code.");
+    }
+
+    // A confirmation email can verify the account through a magic link.
+    // That consumes the one-time code but leaves a valid session in this browser.
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData.session?.user?.email?.toLowerCase() === normalizedEmail) {
+      return;
+    }
+
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: normalizedEmail,
+      token,
+      type: "email",
+    });
+    if (error) throw error;
+    if (!data.user) throw new Error("Email verification could not be completed.");
+  }
+
   async verifyOtpAndSetPassword(
     email: string,
     token: string,
@@ -51,13 +73,7 @@ export class AuthService {
     if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) age--;
     if (age < 18) throw new Error("You must be 18 or older to use Spark Dating.");
 
-    const { data: verification, error: verificationError } = await supabase.auth.verifyOtp({
-      email: normalizedEmail,
-      token,
-      type: "email",
-    });
-    if (verificationError) throw verificationError;
-    if (!verification.user) throw new Error("Email verification could not be completed.");
+    await this.verifyEmailOtp(normalizedEmail, token);
 
     const { data, error } = await supabase.auth.updateUser({
       password,
