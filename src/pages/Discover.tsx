@@ -244,7 +244,7 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
   return (
     <div className="flex flex-col h-full bg-gray-50">
       {/* Header — minimal, compact */}
-      <header className="flex items-center justify-between px-4 pt-12 pb-3 bg-white shadow-sm">
+      <header className="flex items-center justify-between px-4 pt-5 lg:pt-6 pb-4 bg-white shadow-sm">
         <div>
           <h1 className="text-xl font-black bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent leading-none">
             spark
@@ -310,7 +310,7 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
         )}
 
         {!isLoading && !isError && profiles.length > 0 && (
-          <div className="relative w-full max-w-sm" style={{ height: "calc(100vh - 180px)", maxHeight: "520px" }}>
+          <div className="relative w-full max-w-[420px] lg:max-w-[460px]" style={{ height: "min(72dvh, 650px)", maxHeight: "650px" }}>
             {visibleProfiles.map((profile, i) => {
               const reverseIndex = visibleProfiles.length - 1 - i;
               return (
