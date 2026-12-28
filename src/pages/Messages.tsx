@@ -535,7 +535,7 @@ export default function Messages({ onChatOpen }: MessagesProps) {
 
   return (
     <div className="flex flex-col h-full bg-white">
-      <header className="px-5 pt-12 pb-4 bg-white border-b border-gray-100 flex-shrink-0">
+      <header className="px-5 pt-5 lg:pt-6 pb-4 bg-white border-b border-gray-100 flex-shrink-0">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h1 className="text-xl font-black text-gray-900">Messages</h1>
