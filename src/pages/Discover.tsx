@@ -130,31 +130,34 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     // Clear the in-memory guard at that exact boundary so old profiles can return.
     if (result.cycled) { allSwipedRef.current.clear(); toast("🔄 Refreshing global matches near you & worldwide...", { duration: 1800 }); }
 
-    let fresh = result.profiles
+    const fresh = result.profiles
       .filter(p => !allSwipedRef.current.has(p.id) && p.photos?.some(photo => !!photo))
       .map(p => ensurePhoto(p));
 
     // Database swipe writes may finish after the next fetch, so recycle the local deck too.
-    if (!fresh.length && allSwipedRef.current.size > 0 && result.profiles.length > 0) {
+    let profilesToShow = fresh;
+    if (!profilesToShow.length && allSwipedRef.current.size > 0 && result.profiles.length > 0) {
       allSwipedRef.current.clear();
-      fresh = result.profiles.filter(p => p.photos?.some(photo => !!photo)).map(p => ensurePhoto(p));
+      profilesToShow = result.profiles
+        .filter(p => p.photos?.some(photo => !!photo))
+        .map(p => ensurePhoto(p));
       toast("🔄 Refreshing global matches near you & worldwide...", { duration: 1800 });
     }
 
-    console.log("[Discover] Fresh profiles:", fresh.length);
+    console.log("[Discover] Fresh profiles:", profilesToShow.length);
 
     if (!append) {
-      setProfiles(fresh);
+      setProfiles(profilesToShow);
     } else {
       setProfiles(prev => {
         const existingIds = new Set(prev.map(p => p.id));
-        const newOnes = fresh.filter(p => !existingIds.has(p.id));
+        const newOnes = profilesToShow.filter(p => !existingIds.has(p.id));
         return [...prev, ...newOnes];
       });
     }
 
     pageRef.current = newPage;
-    setLoadState(fresh.length > 0 ? "success" : "empty");
+    setLoadState(profilesToShow.length > 0 ? "success" : "empty");
     loadingRef.current = false;
     setLoadingMore(false);
   }, [user, profiles.length]);
