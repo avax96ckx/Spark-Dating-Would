@@ -139,7 +139,7 @@ export default function Encounters() {
 
   return (
     <div className="flex flex-col h-full bg-gray-50">
-      <header className="px-5 pt-12 pb-3 bg-white shadow-sm flex-shrink-0">
+      <header className="px-5 pt-5 lg:pt-6 pb-4 bg-white shadow-sm flex-shrink-0">
         <div className="flex items-center justify-between mb-3">
           <h1 className="text-xl font-black text-gray-900 flex items-center gap-2">
             <Users size={18} className="text-purple-500" />
@@ -294,7 +294,7 @@ export default function Encounters() {
               </button>
             </div>
           ) : profile ? (
-            <div className="max-w-sm mx-auto">
+            <div className="max-w-[420px] mx-auto w-full">
               <div className="flex items-center gap-3 mb-4">
                 <div className="flex-1 bg-gray-100 rounded-full h-1.5">
                   <div className="gradient-brand h-1.5 rounded-full transition-all" style={{ width: `${profiles.length > 0 ? (currentIndex / profiles.length) * 100 : 0}%` }} />
@@ -305,7 +305,7 @@ export default function Encounters() {
               <div className="bg-white rounded-3xl overflow-hidden shadow-xl mb-5 border border-gray-100">
                 {/* Tap photo/info area to open detail — NOT buttons */}
                 <button className="w-full text-left" onClick={() => setDetailProfile(profile)}>
-                  <div className="relative h-72">
+                  <div className="relative h-80 lg:h-[420px]">
                     {profile.photos?.[0] ? <img src={profile.photos[0]} alt={profile.name} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-gradient-to-br from-purple-100 to-pink-100 flex items-center justify-center text-6xl">👤</div>}
                     <div className="gradient-card-overlay absolute inset-0" />
                     {profile.country && (() => { const c = COUNTRIES.find(x => x.code === profile.country); return c ? <div className="absolute top-3 right-3 bg-black/40 backdrop-blur-sm rounded-full px-2 py-1"><span className="text-white text-xs">{c.flag} {c.name}</span></div> : null; })()}
