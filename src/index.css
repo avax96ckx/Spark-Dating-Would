@@ -62,4 +62,10 @@
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   .border-3 { border-width: 3px; }
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  /* Legacy purple utility classes now follow the Spark coral-pink brand. */
+  .text-purple-600, .text-purple-700, .text-violet-700 { color: #f04468 !important; }
+  .bg-purple-50, .bg-violet-50 { background-color: #fff1f3 !important; }
+  .border-purple-100, .border-violet-100, .border-purple-200 { border-color: #ffd5dc !important; }
+  .from-purple-600 { --tw-gradient-from: #ff4458 var(--tw-gradient-from-position) !important; --tw-gradient-to: rgb(255 68 88 / 0) var(--tw-gradient-to-position) !important; }
+  .to-pink-500, .to-rose-500 { --tw-gradient-to: #fd267d var(--tw-gradient-to-position) !important; }
 }
