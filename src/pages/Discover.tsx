@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Sliders, RefreshCw, AlertCircle } from "lucide-react";
+import { Sliders, RefreshCw, AlertCircle, RotateCcw, X, Star, Heart, Zap } from "lucide-react";
 import SwipeCard from "@/components/features/SwipeCard";
 import MatchModal from "@/components/features/MatchModal";
 import FilterSheet from "@/components/features/FilterSheet";
@@ -56,6 +56,8 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
   const [detailProfile, setDetailProfile] = useState<Profile | null>(null);
   const [quickMsgProfile, setQuickMsgProfile] = useState<Profile | null>(null);
   const [quickMsgText, setQuickMsgText] = useState("");
+  const [boostUntil, setBoostUntil] = useState<number | null>(null);
+  const [boostSeconds, setBoostSeconds] = useState(0);
   const loadingRef = useRef(false);
   const initialLoadDone = useRef(false);
   const pageRef = useRef(0);
@@ -63,6 +65,13 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
 
+  useEffect(() => {
+    if (!boostUntil) { setBoostSeconds(0); return; }
+    const update = () => { const remaining = Math.max(0, Math.ceil((boostUntil - Date.now()) / 1000)); setBoostSeconds(remaining); if (remaining === 0) setBoostUntil(null); };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [boostUntil]);
   useEffect(() => {
     if (!user) return;
     supabase.from("user_profiles").select("photos, avatar_url").eq("id", user.id).maybeSingle().then(({ data }) => {
@@ -119,7 +128,7 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
 
     // The server only recycles profiles after the unseen queue is exhausted.
     // Clear the in-memory guard at that exact boundary so old profiles can return.
-    if (result.cycled) allSwipedRef.current.clear();
+    if (result.cycled) { allSwipedRef.current.clear(); toast("🔄 Refreshing global matches near you & worldwide...", { duration: 1800 }); }
 
     const fresh = result.profiles
       .filter(p => !allSwipedRef.current.has(p.id) && p.photos?.some(photo => !!photo))
@@ -203,6 +212,15 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     loadProfiles(newFilters, 0, false);
   };
 
+  const triggerSwipe = (direction: "left" | "right" | "super") => {
+    window.dispatchEvent(new CustomEvent("spark:swipe", { detail: direction }));
+  };
+
+  const activateBoost = () => {
+    setBoostUntil(Date.now() + 30 * 60 * 1000);
+    setBoostSeconds(30 * 60);
+    toast.success("Profile Boost activated for 30 minutes!");
+  };
   const handleRefresh = () => {
     pageRef.current = 0;
     loadProfiles(filters, 0, false);
@@ -310,7 +328,7 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
         )}
 
         {!isLoading && !isError && profiles.length > 0 && (
-          <div className="relative w-full max-w-[420px] lg:max-w-[460px]" style={{ height: "min(72dvh, 650px)", maxHeight: "650px" }}>
+          <div className="relative w-full max-w-[420px] lg:max-w-[460px]" style={{ height: "min(61dvh, 570px)", maxHeight: "570px" }}>
             {visibleProfiles.map((profile, i) => {
               const reverseIndex = visibleProfiles.length - 1 - i;
               return (
@@ -319,7 +337,6 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
                   profile={profile}
                   onSwipe={handleSwipe}
                   onTap={i === visibleProfiles.length - 1 ? () => setDetailProfile(profile) : undefined}
-                  onQuickMessage={i === visibleProfiles.length - 1 ? () => { setQuickMsgProfile(profile); setQuickMsgText(""); } : undefined}
                   isTop={i === visibleProfiles.length - 1}
                   stackIndex={reverseIndex}
                 />
@@ -336,6 +353,17 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
           </div>
         )}
       </div>
+
+        {!isLoading && !isError && profiles.length > 0 && (
+          <div className="w-full max-w-[420px] lg:max-w-[460px] flex items-center justify-center gap-3 pt-3 pb-1">
+            <button type="button" onClick={handleUndo} disabled={swipeHistory.length === 0} title={swipeHistory.length ? "Rewind last swipe" : "Swipe first to rewind"} aria-label="Rewind last swipe" className="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 text-amber-500 shadow-lg flex items-center justify-center transition-all hover:scale-110 active:scale-95 disabled:opacity-35 disabled:shadow-none disabled:cursor-not-allowed"><RotateCcw size={21} /></button>
+            <button type="button" onClick={() => triggerSwipe("left")} aria-label="Nope" className="w-14 h-14 rounded-full bg-white border-2 border-rose-200 text-rose-500 shadow-xl flex items-center justify-center transition-all hover:scale-110 active:scale-90"><X size={27} strokeWidth={2.8} /></button>
+            <button type="button" onClick={() => triggerSwipe("super")} aria-label="Super Spark" className="w-12 h-12 rounded-full bg-sky-500 text-white shadow-lg shadow-sky-200 flex items-center justify-center transition-all hover:scale-110 active:scale-90"><Star size={22} fill="currentColor" /></button>
+            <button type="button" onClick={() => triggerSwipe("right")} aria-label="Like" className="w-14 h-14 rounded-full bg-gradient-to-br from-emerald-400 to-pink-500 text-white shadow-xl flex items-center justify-center transition-all hover:scale-110 active:scale-90"><Heart size={27} fill="currentColor" /></button>
+            <button type="button" onClick={activateBoost} aria-label="Activate 30 minute profile boost" className={boostSeconds > 0 ? "w-12 h-12 rounded-full bg-violet-600 text-white border border-violet-300 animate-pulse shadow-lg shadow-violet-300 flex items-center justify-center" : "w-12 h-12 rounded-full bg-violet-50 text-violet-600 border border-violet-200 shadow-lg flex items-center justify-center"}><Zap size={22} fill={boostSeconds > 0 ? "currentColor" : "none"} /></button>
+          </div>
+        )}
+        {boostSeconds > 0 && <div className="mt-2 rounded-full bg-violet-50 border border-violet-200 px-4 py-2 text-center shadow-sm"><p className="text-xs font-bold text-violet-700">⚡ Boost Active · {String(Math.floor(boostSeconds / 60)).padStart(2, "0")}:{String(boostSeconds % 60).padStart(2, "0")}</p><p className="text-[10px] text-violet-500">Your profile is highlighted while the boost is active.</p></div>}
 
       {/* Quick Message Overlay */}
       {quickMsgProfile && (
