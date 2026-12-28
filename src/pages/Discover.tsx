@@ -106,30 +106,20 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     }
 
     if (result.status === "empty") {
-      if (!append) {
-        // Queue exhausted — try page 0 again with swipe history cleared for continuous loop
-        if (newPage > 0) {
-          // Reset to page 0 for continuous discovery
-          console.log("[Discover] Queue exhausted, looping back to page 0");
-          pageRef.current = 0;
-          loadingRef.current = false;
-          setLoadingMore(false);
-          loadProfiles(newFilters, 0, false);
-          return;
-        }
-        setProfiles([]);
-        setLoadState("empty");
-      } else if (allSwipedRef.current.size > 0) {
-        // The unseen queue is exhausted: reset the cursor and request the recycled first page.
+      // Never clear a populated deck. If the local swipe queue is exhausted, recycle it.
+      if (allSwipedRef.current.size > 0) {
         allSwipedRef.current.clear();
         pageRef.current = 0;
         toast("🔄 Refreshing global matches near you & worldwide...", { duration: 1800 });
         loadingRef.current = false;
         setLoadingMore(false);
-        loadProfiles(newFilters, 0, true);
+        loadProfiles({ ...newFilters, discoveryMode: "worldwide", country: "", ageMin: 18, ageMax: 99, relationshipGoal: "", language: "", verifiedOnly: false }, 0, false);
         return;
+      }
+      if (profiles.length > 0) {
+        setLoadState("success");
       } else {
-        setLoadState(profiles.length > 0 ? "success" : "empty");
+        setLoadState("empty");
       }
       loadingRef.current = false;
       setLoadingMore(false);
