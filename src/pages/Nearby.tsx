@@ -65,15 +65,22 @@ export default function Nearby() {
       }
       setHasMore(result.profiles.length >= 24);
     } else if (result.status === "empty") {
-      if (p === 0) {
-        // Loop back — show from start
-        if (profiles.length > 0) {
-          // Already has profiles — just keep them
-        } else {
-          setProfiles([]);
-        }
+      // End of this page: recycle the worldwide deck from page zero instead of ending the grid.
+      const recycled = await fetchDiscoveryProfilesSafe(user.id, {
+        ageMin: 18, ageMax: 99, distance: 10000, country: "", discoveryMode: "worldwide",
+        gender: "everyone", relationshipGoal: "", verifiedOnly: false,
+      }, 0, 24);
+      if (recycled.status === "success" && recycled.profiles.length) {
+        const withPhotos = recycled.profiles.filter(pr => pr.photos?.some(photo => !!photo));
+        setProfiles(withPhotos);
+        setPage(0);
+        setHasMore(true);
+        toast("🔄 Refreshing people worldwide...", { duration: 1600 });
+      } else if (profiles.length > 0) {
+        setHasMore(true);
+      } else {
+        setHasMore(true);
       }
-      setHasMore(false);
     }
 
     setLoading(false);
