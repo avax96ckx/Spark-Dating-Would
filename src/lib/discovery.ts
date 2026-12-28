@@ -69,7 +69,6 @@ export async function fetchDiscoveryProfilesSafe(
 ): Promise<DiscoveryResult> {
   if (!currentUserId) return { status: "error", message: "Please log in again to discover people." };
 
-  // Dating preferences are derived from the member's saved gender, never from a public filter.
   const { data: me, error: meError } = await supabase.from("user_profiles")
     .select("gender, looking_for").eq("id", currentUserId).maybeSingle();
   if (meError) return { status: "error", message: `Could not read your dating preferences: ${meError.message}` };
@@ -95,67 +94,70 @@ export async function fetchDiscoveryProfilesSafe(
   if (byMeRes.error || againstMeRes.error) return { status: "error", message: "Could not verify blocked accounts. Please refresh and try again." };
   if (matchesRes.error) return { status: "error", message: "Could not verify your existing matches. Please refresh and try again." };
 
-  const swipedIds = (swipesRes.data || []).map(x => x.swiped_profile_id);
+  const swipedIds = (swipesRes.data || []).map(row => row.swiped_profile_id);
   const matchedIds = (matchesRes.data || []).map(match => match.user1_id === currentUserId ? match.user2_id : match.user1_id);
   const blockedIds = [
-    ...(byMeRes.data || []).map(x => x.blocked_id),
-    ...(againstMeRes.data || []).map(x => x.blocker_id),
+    ...(byMeRes.data || []).map(row => row.blocked_id),
+    ...(againstMeRes.data || []).map(row => row.blocker_id),
   ];
-  const baseExclude = [...new Set([...blockedIds, ...matchedIds, currentUserId])];
-  const selectFields = "id, username, first_name, email, age, date_of_birth, bio, photos, interests, country, city, gender, looking_for, relationship_goal, verified, last_active_at, show_online_status, languages, occupation, discovery_mode, boosted_until, pause_dating";
+  const permanentExclusions = [...new Set([...blockedIds, ...matchedIds, currentUserId])];
+  const fields = "id, username, first_name, email, age, date_of_birth, bio, photos, interests, country, city, gender, looking_for, relationship_goal, verified, last_active_at, show_online_status, languages, occupation, discovery_mode, boosted_until, pause_dating";
 
-  const runQuery = async (excludeSeen: boolean) => {
-    let q = supabase.from("user_profiles").select(selectFields)
+  const queryPage = async (excludeSeen: boolean, useFilters: boolean, requestedPage: number) => {
+    let query = supabase.from("user_profiles").select(fields)
       .eq("suspended", false).eq("banned", false).is("deleted_at", null)
       .or("pause_dating.is.null,pause_dating.eq.false")
       .in("gender", targetGenders)
       .not("photos", "is", null)
-      .or("boosted_until.is.null,boosted_until.gt." + new Date().toISOString())
       .order("boosted_until", { ascending: false, nullsFirst: false })
-      .order("last_active_at", { ascending: false })
-      .range(page * pageSize, (page + 1) * pageSize - 1);
-    const excluded = excludeSeen ? [...baseExclude, ...swipedIds] : baseExclude;
-    if (excluded.length) q = q.not("id", "in", `(${excluded.join(",")})`);
-    if ((filters.discoveryMode === "nearby" || filters.discoveryMode === "country") && filters.country) q = q.eq("country", filters.country);
-    else if (filters.discoveryMode === "africa") q = q.in("country", AFRICA_COUNTRY_CODES);
-    else if (filters.country) q = q.eq("country", filters.country);
-    if (filters.relationshipGoal) q = q.eq("relationship_goal", filters.relationshipGoal);
-    if (filters.language) q = q.contains("languages", [filters.language]);
-    if (filters.verifiedOnly) q = q.eq("verified", true);
-    return q;
+      .order("last_active_at", { ascending: false });
+    const excluded = excludeSeen ? [...permanentExclusions, ...swipedIds] : permanentExclusions;
+    if (excluded.length) query = query.not("id", "in", `(${excluded.join(",")})`);
+    if (useFilters) {
+      if ((filters.discoveryMode === "nearby" || filters.discoveryMode === "country") && filters.country) query = query.eq("country", filters.country);
+      else if (filters.discoveryMode === "africa") query = query.in("country", AFRICA_COUNTRY_CODES);
+      else if (filters.country) query = query.eq("country", filters.country);
+      if (filters.relationshipGoal) query = query.eq("relationship_goal", filters.relationshipGoal);
+      if (filters.language) query = query.contains("languages", [filters.language]);
+      if (filters.verifiedOnly) query = query.eq("verified", true);
+    }
+    const from = requestedPage * pageSize;
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) return { profiles: [] as Profile[], error };
+    const minAge = useFilters ? (filters.ageMin ?? 18) : 18;
+    const maxAge = useFilters ? (filters.ageMax ?? 99) : 99;
+    const eligible = ((data || []) as unknown as DBProfile[]).filter(profile => {
+      const hasRealPhoto = profile.photos?.some(photo => typeof photo === "string" && photo.trim().length > 0);
+      if (!hasRealPhoto) return false;
+      const age = computeAge(profile.date_of_birth, profile.age);
+      return age >= minAge && age <= maxAge;
+    });
+    eligible.sort((a, b) => {
+      const boostA = !!a.boosted_until && new Date(a.boosted_until).getTime() > Date.now();
+      const boostB = !!b.boosted_until && new Date(b.boosted_until).getTime() > Date.now();
+      if (boostA !== boostB) return boostA ? -1 : 1;
+      return new Date(b.last_active_at || 0).getTime() - new Date(a.last_active_at || 0).getTime();
+    });
+    return { profiles: eligible.map(dbProfileToProfile), error: null };
   };
 
-  let { data, error } = await runQuery(true);
-  let cycled = false;
-  if (error) return { status: "error", message: `Discovery failed: ${error.message}` };
-
-  // Only recycle the queue after every unseen eligible profile has been viewed.
-  // Keep blocked users and the current user excluded during every cycle.
-  if ((!data || data.length === 0) && swipedIds.length > 0) {
-    const recycled = await runQuery(false);
-    data = recycled.data;
-    error = recycled.error;
-    cycled = !error && !!data?.length;
+  // Try the selected filters first, then widen to worldwide automatically.
+  let result = await queryPage(true, true, page);
+  if (result.error) return { status: "error", message: `Discovery failed: ${result.error.message}` };
+  if (!result.profiles.length) {
+    result = await queryPage(true, false, page);
+    if (result.error) return { status: "error", message: `Worldwide discovery failed: ${result.error.message}` };
   }
-  if (error) return { status: "error", message: `Discovery failed: ${error.message}` };
-  if (!data?.length) return { status: "empty" };
 
-  const minAge = filters.ageMin ?? 18;
-  const maxAge = filters.ageMax ?? 99;
-  const eligible = (data as unknown as DBProfile[]).filter(p => {
-    if (!p.photos?.some(photo => typeof photo === "string" && photo.trim())) return false;
-    const age = computeAge(p.date_of_birth, p.age);
-    return age >= minAge && age <= maxAge;
-  });
-  if (!eligible.length) return { status: "empty" };
-
-  eligible.sort((a, b) => {
-    const boostA = !!a.boosted_until && new Date(a.boosted_until) > new Date();
-    const boostB = !!b.boosted_until && new Date(b.boosted_until) > new Date();
-    if (boostA !== boostB) return boostA ? -1 : 1;
-    return new Date(b.last_active_at || 0).getTime() - new Date(a.last_active_at || 0).getTime();
-  });
-  return { status: "success", profiles: eligible.map(dbProfileToProfile), cycled };
+  // When the unseen worldwide queue is exhausted, restart at the beginning.
+  let cycled = false;
+  if (!result.profiles.length && swipedIds.length > 0) {
+    result = await queryPage(false, false, 0);
+    if (result.error) return { status: "error", message: `Profile refresh failed: ${result.error.message}` };
+    cycled = result.profiles.length > 0;
+  }
+  if (!result.profiles.length) return { status: "empty" };
+  return { status: "success", profiles: result.profiles, cycled };
 }
 
 export async function recordSwipe(swiperId: string, swipedProfileId: string, direction: "left" | "right" | "super"): Promise<{ matched: boolean; matchId?: string }> {
