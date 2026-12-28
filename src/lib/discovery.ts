@@ -126,7 +126,7 @@ export async function fetchDiscoveryProfilesSafe(
 
   // Only recycle the queue after every unseen eligible profile has been viewed.
   // Keep blocked users and the current user excluded during every cycle.
-  if ((!data || data.length === 0) && page === 0 && swipedIds.length > 0) {
+  if ((!data || data.length === 0) && swipedIds.length > 0) {
     const recycled = await runQuery(false);
     data = recycled.data;
     error = recycled.error;
