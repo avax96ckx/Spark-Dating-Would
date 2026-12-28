@@ -63,7 +63,7 @@ export default function Nearby() {
       } else {
         setProfiles(withPhotos);
       }
-      setHasMore(result.profiles.length >= 24);
+      setHasMore(true);
     } else if (result.status === "empty") {
       // End of this page: recycle the worldwide deck from page zero instead of ending the grid.
       const recycled = await fetchDiscoveryProfilesSafe(user.id, {
