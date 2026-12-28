@@ -20,7 +20,7 @@ export default function BottomNav({ active, onChange, unreadCount, hidden }: Bot
   if (hidden) return null;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 shadow-lg z-50 safe-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 bg-white/95 border-t border-rose-100 shadow-[0_-8px_30px_rgba(20,20,30,0.06)] z-50 safe-bottom backdrop-blur-xl">
       <div className="max-w-lg mx-auto flex items-center justify-around px-1 py-1">
         {tabs.map(({ id, icon: Icon, label }) => {
           const isActive = active === id;
@@ -35,7 +35,7 @@ export default function BottomNav({ active, onChange, unreadCount, hidden }: Bot
             >
               <div className={`relative transition-all duration-200 ${isActive ? "scale-105" : ""}`}>
                 {isActive ? (
-                  <div className="p-1.5 gradient-brand rounded-xl shadow-sm">
+                  <div className="p-1.5 gradient-brand rounded-xl shadow-md shadow-rose-500/20">
                     <Icon size={16} className="text-white" strokeWidth={2.5} />
                   </div>
                 ) : (
@@ -47,7 +47,7 @@ export default function BottomNav({ active, onChange, unreadCount, hidden }: Bot
                   </span>
                 )}
               </div>
-              <span className={`text-[9px] font-medium transition-colors leading-none ${isActive ? "text-purple-600" : "text-gray-400"}`}>
+              <span className={`text-[9px] font-medium transition-colors leading-none ${isActive ? "text-[#f04468]" : "text-gray-400"}`}>
                 {label}
               </span>
             </button>
