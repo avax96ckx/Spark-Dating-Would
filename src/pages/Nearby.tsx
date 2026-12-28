@@ -121,7 +121,7 @@ export default function Nearby() {
 
   return (
     <div className="flex flex-col h-full bg-gray-50">
-      <header className="px-5 pt-12 pb-3 bg-white shadow-sm flex-shrink-0">
+      <header className="px-5 pt-5 lg:pt-6 pb-3 bg-white shadow-sm flex-shrink-0">
         <div className="flex items-center justify-between mb-3">
           <div>
             <h1 className="text-xl font-black text-gray-900 flex items-center gap-2">
@@ -169,10 +169,10 @@ export default function Nearby() {
 
       <div className="flex-1 overflow-y-auto px-4 py-4 no-scrollbar pb-20">
         {loading ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 lg:gap-4">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 animate-pulse">
-                <div className="h-44 bg-gray-100" />
+                <div className="h-52 lg:h-60 bg-gray-100" />
                 <div className="p-3"><div className="h-3 bg-gray-100 rounded w-2/3 mb-2" /><div className="h-2.5 bg-gray-100 rounded w-1/2" /></div>
               </div>
             ))}
