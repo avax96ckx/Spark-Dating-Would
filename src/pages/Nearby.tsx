@@ -76,15 +76,14 @@ export default function Nearby() {
         setPage(0);
         setHasMore(true);
         toast("🔄 Refreshing people worldwide...", { duration: 1600 });
-      } else if (profiles.length > 0) {
-        setHasMore(true);
       } else {
+        // Keep the existing grid and allow another worldwide fetch.
         setHasMore(true);
       }
     }
 
     setLoading(false);
-  }, [user, profiles.length]);
+  }, [user]);
 
   useEffect(() => {
     setPage(0);
