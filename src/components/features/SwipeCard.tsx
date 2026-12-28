@@ -216,7 +216,11 @@ export default function SwipeCard({ profile, onSwipe, onTap, onQuickMessage, isT
             ) : (
               <span className="text-white/60 text-xs">{profile.lastSeen}</span>
             )}
-            {profile.country && (() => { const c = COUNTRIES.find(x => x.code === profile.country); return c ? <span className="text-white/75 text-xs">{c.flag} {c.name}</span> : null; })()}
+            {(profile.city || profile.country) && (
+              <span className="text-white/80 text-xs">
+                {[profile.city, profile.country && (() => { const c = COUNTRIES.find(x => x.code === profile.country); return c?.name; })()].filter(Boolean).join(", ")}
+              </span>
+            )}
             {profile.compatibilityScore !== undefined && profile.compatibilityScore > 0 && (
               <span className="glass text-white/85 text-xs px-2 py-0.5 rounded-full">⚡ {profile.compatibilityScore}%</span>
             )}
@@ -227,9 +231,15 @@ export default function SwipeCard({ profile, onSwipe, onTap, onQuickMessage, isT
           <p className="text-white/75 text-xs leading-relaxed line-clamp-2 mb-2 drop-shadow">{profile.bio}</p>
         )}
 
+        {(profile.occupation || profile.relationshipGoal) && (
+          <div className="flex flex-wrap gap-1 mb-2">
+            {profile.occupation && <span className="glass text-white/90 text-[11px] px-2.5 py-1 rounded-full">{profile.occupation}</span>}
+            {profile.relationshipGoal && <span className="glass text-white/90 text-[11px] px-2.5 py-1 rounded-full">{profile.relationshipGoal}</span>}
+          </div>
+        )}
         <div className="flex flex-wrap gap-1 mb-3">
-          {profile.tags.slice(0, 3).map(tag => (
-            <span key={tag} className="glass text-white/85 text-xs px-2.5 py-1 rounded-full">{tag}</span>
+          {profile.tags.slice(0, 4).map(tag => (
+            <span key={tag} className="glass text-white/90 text-xs px-2.5 py-1 rounded-full">{tag}</span>
           ))}
         </div>
 
