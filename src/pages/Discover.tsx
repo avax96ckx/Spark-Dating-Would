@@ -159,6 +159,19 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     loadProfiles(DEFAULT_FILTERS, 0);
   }, [user, loadProfiles]);
 
+  // Retry worldwide automatically instead of leaving Discover at a dead end.
+  useEffect(() => {
+    if (!user || loadState !== "empty") return;
+    const timer = window.setTimeout(() => {
+      pageRef.current = 0;
+      loadProfiles({
+        ...filters, discoveryMode: "worldwide", country: "",
+        ageMin: 18, ageMax: 99, relationshipGoal: "", language: "", verifiedOnly: false,
+      }, 0, false);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [user, loadState, filters, loadProfiles]);
+
   // Auto-load more when queue is low
   useEffect(() => {
     if (loadState === "success" && profiles.length <= 2 && !loadingMore && user && !loadingRef.current) {
