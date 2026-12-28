@@ -69,3 +69,22 @@
   .from-purple-600 { --tw-gradient-from: #ff4458 var(--tw-gradient-from-position) !important; --tw-gradient-to: rgb(255 68 88 / 0) var(--tw-gradient-to-position) !important; }
   .to-pink-500, .to-rose-500 { --tw-gradient-to: #fd267d var(--tw-gradient-to-position) !important; }
 }
+
+/* Spark Dating — responsive application system */
+#root { min-height: 100vh; width: 100%; }
+.spark-app-shell { isolation: isolate; }
+.spark-app-main { height: 100%; }
+.spark-app-content > * { min-height: 0; }
+.spark-navigation { box-shadow: 0 -8px 28px rgba(22, 24, 35, .06); }
+@media (min-width: 1024px) {
+  .spark-navigation { box-shadow: 8px 0 32px rgba(22, 24, 35, .035); }
+  .spark-app-main { padding: 22px 26px 22px 0; }
+  .spark-app-content { border: 1px solid rgba(226,232,240,.8); border-radius: 26px; background: #fff; box-shadow: 0 12px 42px rgba(30,41,59,.045); }
+}
+@media (max-width: 1023px) {
+  .spark-app-shell { padding-bottom: env(safe-area-inset-bottom); }
+  .spark-navigation { padding-bottom: max(env(safe-area-inset-bottom), 4px); }
+}
+button, input, textarea, select { font: inherit; }
+button { touch-action: manipulation; }
+img { max-width: 100%; }
