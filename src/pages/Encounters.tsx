@@ -66,6 +66,13 @@ export default function Encounters() {
   const loadLikedBy = useCallback(async () => {
     if (!user) return;
     setLoadingLikedBy(true);
+    const { data: myProfile } = await supabase.from("user_profiles").select("gender").eq("id", user.id).maybeSingle();
+    const ownGender = String(myProfile?.gender || "").toLowerCase();
+    const oppositeGender = ["man", "male", "men"].includes(ownGender)
+      ? ["woman", "female", "women"]
+      : ["woman", "female", "women"].includes(ownGender)
+      ? ["man", "male", "men"]
+      : [];
     const { data: likes, error: likesError } = await supabase
       .from("likes")
       .select("from_user_id, type")
@@ -77,17 +84,19 @@ export default function Encounters() {
       const profileIds = [...new Set(likes.map((like) => like.from_user_id))];
       const { data: profiles } = await supabase
         .from("public_profiles")
-        .select("id, username, first_name, photos, verified, age, country")
+        .select("id, username, first_name, photos, verified, age, country, gender")
         .in("id", profileIds);
       const profileById = new Map((profiles || []).map((profile) => [profile.id, profile]));
       const mapped = likes.map((like) => {
         const p = profileById.get(like.from_user_id);
-        if (!p) return null;
+        if (!p || !oppositeGender.includes(String(p.gender || "").toLowerCase())) return null;
+        const photos = (p.photos || []).filter((photo: string) => typeof photo === "string" && photo.trim());
+        if (!photos.length) return null;
         return {
           id: p.id,
           name: p.first_name || p.username || "User",
           age: p.age || 25,
-          photos: p.photos || [],
+          photos,
           verified: p.verified || false,
           country: p.country || "",
           likeType: like.type || "like",
