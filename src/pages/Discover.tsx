@@ -216,8 +216,12 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     window.dispatchEvent(new CustomEvent("spark:swipe", { detail: direction }));
   };
 
-  const activateBoost = () => {
-    setBoostUntil(Date.now() + 30 * 60 * 1000);
+  const activateBoost = async () => {
+    if (!user) return;
+    const until = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    const { error } = await supabase.from("user_profiles").update({ boosted_until: until }).eq("id", user.id);
+    if (error) { toast.error("Boost could not be activated: " + error.message); return; }
+    setBoostUntil(new Date(until).getTime());
     setBoostSeconds(30 * 60);
     toast.success("Profile Boost activated for 30 minutes!");
   };
@@ -342,6 +346,11 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
                 />
               );
             })}
+            {visibleProfiles.length > 0 && (
+              <button type="button" onClick={() => setDetailProfile(visibleProfiles[visibleProfiles.length - 1])} aria-label="View full profile" title="View full profile" className="absolute top-3 right-3 z-[60] w-10 h-10 rounded-full bg-black/35 border border-white/40 text-white backdrop-blur-md shadow-lg flex items-center justify-center hover:bg-black/55 active:scale-95">
+                <Info size={19} />
+              </button>
+            )}
             {loadingMore && (
               <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-50">
                 <div className="bg-white/90 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-2 shadow-md">
