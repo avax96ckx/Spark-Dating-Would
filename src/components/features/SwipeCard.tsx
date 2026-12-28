@@ -16,6 +16,11 @@ type SwipeDirection = "left" | "right" | "super";
 export default function SwipeCard({ profile, onSwipe, onTap, isTop, stackIndex }: SwipeCardProps) {
   const [photoIndex, setPhotoIndex] = useState(0);
   const [photoFailed, setPhotoFailed] = useState(false);
+
+  useEffect(() => {
+    setPhotoIndex(0);
+    setPhotoFailed(false);
+  }, [profile.id, profile.photos]);
   const [swipeAnim, setSwipeAnim] = useState<SwipeDirection | null>(null);
   const [dragging, setDragging] = useState(false);
   const [dragX, setDragX] = useState(0);
@@ -100,8 +105,10 @@ export default function SwipeCard({ profile, onSwipe, onTap, isTop, stackIndex }
     moved.current = false;
   };
 
-  const photos = (profile.photos || []).filter(Boolean);
-  const photo = photos[photoIndex];
+  const photos = Array.isArray(profile.photos)
+    ? profile.photos.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : [];
+  const photo = photos[photoIndex] || "";
   const likeProgress = Math.min(1, Math.max(0, (dragX - 35) / 105));
   const nopeProgress = Math.min(1, Math.max(0, (-dragX - 35) / 105));
   const superProgress = Math.min(1, Math.max(0, (-dragY - 35) / 105));
@@ -133,22 +140,26 @@ export default function SwipeCard({ profile, onSwipe, onTap, isTop, stackIndex }
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
     >
-      {photo && !photoFailed ? (
+      {photo !== "" && !photoFailed ? (
         <img
           src={photo}
-          alt={profile.name}
+          alt={profile.name || "Member photo"}
           draggable={false}
-          loading="eager"
+          loading={isTop ? "eager" : "lazy"}
           decoding="async"
-          referrerPolicy="no-referrer"
           onError={() => {
-            if (photoIndex < photos.length - 1) setPhotoIndex(index => index + 1);
-            else setPhotoFailed(true);
+            setPhotoIndex(currentIndex => {
+              if (currentIndex + 1 < photos.length) return currentIndex + 1;
+              setPhotoFailed(true);
+              return currentIndex;
+            });
           }}
-          className="w-full h-full object-cover pointer-events-none"
+          className="block w-full h-full object-cover pointer-events-none"
         />
       ) : (
-        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-rose-100 to-violet-100 text-6xl">👤</div>
+        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-100 to-violet-100 text-6xl" aria-label="No profile photo">
+          👤
+        </div>
       )}
 
       {photos.length > 1 && (
