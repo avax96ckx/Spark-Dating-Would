@@ -103,6 +103,15 @@ export default function Nearby() {
     loadProfiles(mode, selectedCountry, 0, false);
   }, [mode, selectedCountry, user, loadProfiles]);
 
+  useEffect(() => {
+    if (!user || loading || profiles.length > 0) return;
+    const timer = window.setTimeout(() => {
+      setPage(0);
+      loadProfiles("worldwide", "", 0, false);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [user, loading, profiles.length, loadProfiles]);
+
   const handleLike = async (profile: Profile) => {
     if (!user) return;
     const newLiked = new Set(liked);
@@ -185,10 +194,11 @@ export default function Nearby() {
             ))}
           </div>
         ) : profiles.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 text-center">
-            <Globe size={48} className="text-gray-200 mb-4" />
-            <p className="text-gray-500 text-sm mb-3">No profiles found.</p>
-            <button onClick={() => setMode("worldwide")} className="gradient-brand text-white px-5 py-2.5 rounded-xl text-sm font-semibold">Try Worldwide</button>
+          <div className="flex flex-col items-center justify-center h-64 text-center gap-3">
+            <div className="w-12 h-12 border-4 border-purple-100 border-t-purple-500 rounded-full animate-spin" />
+            <p className="text-gray-600 text-sm font-semibold">Refreshing people worldwide...</p>
+            <p className="text-gray-400 text-xs">Searching for active profiles with photos.</p>
+            <button onClick={() => { setMode("worldwide"); setSelectedCountry(""); setPage(0); }} className="gradient-brand text-white px-5 py-2.5 rounded-xl text-sm font-semibold">Refresh people</button>
           </div>
         ) : (
           <>
