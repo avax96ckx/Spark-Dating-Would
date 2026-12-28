@@ -85,20 +85,23 @@ export async function fetchDiscoveryProfilesSafe(
     return { status: "error", message: "Complete your profile gender first so Spark can show you the correct people." };
   }
 
-  const [swipesRes, byMeRes, againstMeRes] = await Promise.all([
+  const [swipesRes, byMeRes, againstMeRes, matchesRes] = await Promise.all([
     supabase.from("swipes").select("swiped_profile_id").eq("swiper_id", currentUserId),
     supabase.from("blocks").select("blocked_id").eq("blocker_id", currentUserId),
     supabase.from("blocks").select("blocker_id").eq("blocked_id", currentUserId),
+    supabase.from("matches").select("user1_id, user2_id").eq("status", "active").or(`user1_id.eq.${currentUserId},user2_id.eq.${currentUserId}`),
   ]);
   if (swipesRes.error) return { status: "error", message: `Could not check your viewed profiles: ${swipesRes.error.message}` };
   if (byMeRes.error || againstMeRes.error) return { status: "error", message: "Could not verify blocked accounts. Please refresh and try again." };
+  if (matchesRes.error) return { status: "error", message: "Could not verify your existing matches. Please refresh and try again." };
 
   const swipedIds = (swipesRes.data || []).map(x => x.swiped_profile_id);
+  const matchedIds = (matchesRes.data || []).map(match => match.user1_id === currentUserId ? match.user2_id : match.user1_id);
   const blockedIds = [
     ...(byMeRes.data || []).map(x => x.blocked_id),
     ...(againstMeRes.data || []).map(x => x.blocker_id),
   ];
-  const baseExclude = [...new Set([...blockedIds, currentUserId])];
+  const baseExclude = [...new Set([...blockedIds, ...matchedIds, currentUserId])];
   const selectFields = "id, username, first_name, email, age, date_of_birth, bio, photos, interests, country, city, gender, looking_for, relationship_goal, verified, last_active_at, show_online_status, languages, occupation, discovery_mode, boosted_until, pause_dating";
 
   const runQuery = async (excludeSeen: boolean) => {
