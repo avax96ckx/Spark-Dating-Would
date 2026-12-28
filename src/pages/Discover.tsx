@@ -314,20 +314,11 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
         )}
 
         {isEmpty && !isLoading && !isError && (
-          <div className="flex flex-col items-center text-center p-8">
-            <div className="w-20 h-20 gradient-brand rounded-full flex items-center justify-center mb-5 shadow-xl">
-              <span className="text-4xl">🌐</span>
-            </div>
-            <h3 className="text-xl font-bold text-gray-800 mb-2">No profiles found</h3>
-            <p className="text-gray-500 text-sm mb-4">No one matches your current filters. Try Worldwide mode to see more.</p>
-            <div className="flex gap-2">
-              <button onClick={() => handleApplyFilters({ ...DEFAULT_FILTERS, discoveryMode: "worldwide" })} className="gradient-brand text-white font-semibold px-6 py-3 rounded-2xl text-sm shadow-md">
-                🌐 Worldwide
-              </button>
-              <button onClick={handleRefresh} className="bg-gray-100 text-gray-700 font-semibold px-4 py-3 rounded-2xl text-sm">
-                Refresh
-              </button>
-            </div>
+          <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <div className="w-12 h-12 border-4 border-purple-100 border-t-purple-500 rounded-full animate-spin" />
+            <p className="text-sm font-semibold text-gray-600">Refreshing people worldwide...</p>
+            <p className="text-xs text-gray-400">We are looking for active profiles with photos.</p>
+            <button onClick={handleRefresh} className="gradient-brand text-white font-semibold px-5 py-2.5 rounded-xl text-sm">Try again</button>
           </div>
         )}
 
