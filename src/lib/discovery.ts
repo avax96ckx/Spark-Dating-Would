@@ -107,6 +107,7 @@ export async function fetchDiscoveryProfilesSafe(
       .or("pause_dating.is.null,pause_dating.eq.false")
       .in("gender", targetGenders)
       .not("photos", "is", null)
+      .or("boosted_until.is.null,boosted_until.gt." + new Date().toISOString())
       .order("boosted_until", { ascending: false, nullsFirst: false })
       .order("last_active_at", { ascending: false })
       .range(page * pageSize, (page + 1) * pageSize - 1);
