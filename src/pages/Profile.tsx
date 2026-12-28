@@ -351,7 +351,7 @@ export default function Profile() {
   return (
     <div className="flex flex-col h-full bg-gray-50 overflow-y-auto no-scrollbar pb-24">
       {/* Header */}
-      <header className="px-5 pt-12 pb-4 bg-white shadow-sm flex items-center justify-between">
+      <header className="px-5 pt-5 lg:pt-6 pb-4 bg-white shadow-sm flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-black text-gray-900">My Profile</h1>
           {unreadNotifications > 0 && (
@@ -385,7 +385,7 @@ export default function Profile() {
 
       {/* Profile completeness */}
       {completeness < 100 && (
-        <div className="mx-5 mt-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+        <div className="mx-4 sm:mx-6 lg:mx-8 mt-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between mb-2">
             <p className="text-sm font-bold text-gray-800">Profile Strength</p>
             <span className="text-sm font-bold text-purple-600">{completeness}%</span>
@@ -542,7 +542,7 @@ export default function Profile() {
         {!profileData?.verified && (
           <button
             onClick={() => setShowVerification(true)}
-            className="mx-5 mt-3 w-[calc(100%-40px)] flex items-center justify-between bg-blue-50 border border-blue-200 rounded-2xl p-3.5 hover:bg-blue-100 transition-colors"
+            className="mx-4 sm:mx-6 lg:mx-8 mt-3 w-[calc(100%-40px)] flex items-center justify-between bg-blue-50 border border-blue-200 rounded-2xl p-3.5 hover:bg-blue-100 transition-colors"
           >
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0">
@@ -946,7 +946,7 @@ export default function Profile() {
       </div>
 
       {/* Delete Account */}
-      <div className="mx-5 mt-2 mb-4">
+      <div className="mx-4 sm:mx-6 lg:mx-8 mt-2 mb-4">
         <button
           onClick={handleDeleteAccount}
           className="w-full py-3 text-xs text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center gap-1.5"
