@@ -84,12 +84,14 @@ export default function Encounters() {
       const profileIds = [...new Set(likes.map((like) => like.from_user_id))];
       const { data: profiles } = await supabase
         .from("public_profiles")
-        .select("id, username, first_name, photos, verified, age, country, gender")
+        .select("id, username, first_name, photos, verified, age, country")
         .in("id", profileIds);
+      const { data: genderRows } = await supabase.from("user_profiles").select("id, gender").in("id", profileIds);
+      const genderById = new Map((genderRows || []).map((row) => [row.id, row.gender]));
       const profileById = new Map((profiles || []).map((profile) => [profile.id, profile]));
       const mapped = likes.map((like) => {
         const p = profileById.get(like.from_user_id);
-        if (!p || !oppositeGender.includes(String(p.gender || "").toLowerCase())) return null;
+        if (!p || !oppositeGender.includes(String(genderById.get(like.from_user_id) || "").toLowerCase())) return null;
         const photos = (p.photos || []).filter((photo: string) => typeof photo === "string" && photo.trim());
         if (!photos.length) return null;
         return {
