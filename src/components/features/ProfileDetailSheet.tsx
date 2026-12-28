@@ -4,6 +4,8 @@ import { X, Heart, Star, BadgeCheck, Globe, Languages, Target, Briefcase, Chevro
 import type { Profile } from "@/types";
 import { COUNTRIES } from "@/constants/countries";
 import ReportModal from "@/components/features/ReportModal";
+import { supabase } from "@/lib/supabase";
+import { toast } from "sonner";
 
 interface ProfileDetailSheetProps {
   profile: Profile;
@@ -224,7 +226,23 @@ export default function ProfileDetailSheet({ profile, onClose, onLike, onPass, o
             >
               <Flag size={13} /> Report
             </button>
-            <button className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors">
+            <button
+              onClick={async () => {
+                const confirmed = window.confirm("Block this profile? They will no longer appear in your discovery deck.");
+                if (!confirmed) return;
+                const { data: authData } = await supabase.auth.getUser();
+                const blockerId = authData.user?.id;
+                if (!blockerId) { toast.error("Please sign in again."); return; }
+                const { error } = await supabase.from("blocks").upsert(
+                  { blocker_id: blockerId, blocked_id: profile.id },
+                  { onConflict: "blocker_id,blocked_id" }
+                );
+                if (error) { toast.error("Could not block this profile: " + error.message); return; }
+                toast.success("Profile blocked.");
+                onClose();
+              }}
+              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-red-500 transition-colors"
+            >
               <Ban size={13} /> Block
             </button>
           </div>
