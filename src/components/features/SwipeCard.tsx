@@ -148,8 +148,8 @@ export default function SwipeCard({ profile, onSwipe, onTap, isTop, stackIndex }
 
       {photos.length > 1 && isTop && (
         <>
-          <button type="button" aria-label="Previous photo" className="absolute left-0 top-8 bottom-24 w-1/4 z-20" onClick={event => { event.stopPropagation(); setPhotoIndex(i => Math.max(0, i - 1)); }} />
-          <button type="button" aria-label="Next photo" className="absolute right-0 top-8 bottom-24 w-1/4 z-20" onClick={event => { event.stopPropagation(); setPhotoIndex(i => Math.min(photos.length - 1, i + 1)); }} />
+
+
           <div className="absolute top-1/2 left-2 z-30 -translate-y-1/2 pointer-events-none opacity-60"><ChevronLeft className="text-white drop-shadow" size={20} /></div>
           <div className="absolute top-1/2 right-2 z-30 -translate-y-1/2 pointer-events-none opacity-60"><ChevronRight className="text-white drop-shadow" size={20} /></div>
         </>
