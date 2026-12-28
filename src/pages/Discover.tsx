@@ -125,6 +125,16 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
       result = await fetchDiscoveryProfilesSafe(user.id, worldwideFilters, 0);
     }
 
+    // The worldwide retry can also fail; handle it before reading result.profiles.
+    if (result.status === "error") {
+      console.error("[Discover] Worldwide retry error:", result.message);
+      setLoadError(result.message);
+      setLoadState("error");
+      loadingRef.current = false;
+      setLoadingMore(false);
+      return;
+    }
+
     if (result.status === "empty") {
       setLoadState(profilesRef.current.length > 0 ? "success" : "empty");
       loadingRef.current = false;
