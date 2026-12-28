@@ -15,6 +15,7 @@ type SwipeDirection = "left" | "right" | "super";
 
 export default function SwipeCard({ profile, onSwipe, onTap, isTop, stackIndex }: SwipeCardProps) {
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const [swipeAnim, setSwipeAnim] = useState<SwipeDirection | null>(null);
   const [dragging, setDragging] = useState(false);
   const [dragX, setDragX] = useState(0);
@@ -132,7 +133,21 @@ export default function SwipeCard({ profile, onSwipe, onTap, isTop, stackIndex }
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
     >
-      {photo ? <img src={photo} alt={profile.name} draggable={false} className="w-full h-full object-cover pointer-events-none" /> : (
+      {photo && !photoFailed ? (
+        <img
+          src={photo}
+          alt={profile.name}
+          draggable={false}
+          loading="eager"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => {
+            if (photoIndex < photos.length - 1) setPhotoIndex(index => index + 1);
+            else setPhotoFailed(true);
+          }}
+          className="w-full h-full object-cover pointer-events-none"
+        />
+      ) : (
         <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-rose-100 to-violet-100 text-6xl">👤</div>
       )}
 
