@@ -20,10 +20,7 @@ const PLACEHOLDER_PHOTOS = [
   "https://images.unsplash.com/photo-1488161628813-04466f872be2?w=600&q=80",
 ];
 
-function ensurePhoto(profile: Profile, index: number): Profile {
-  if (!profile.photos || profile.photos.length === 0) {
-    return { ...profile, photos: [PLACEHOLDER_PHOTOS[index % PLACEHOLDER_PHOTOS.length]] };
-  }
+function ensurePhoto(profile: Profile): Profile {
   return profile;
 }
 
@@ -120,10 +117,13 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
       return;
     }
 
-    // Success — filter out already-swiped in this session
+    // The server only recycles profiles after the unseen queue is exhausted.
+    // Clear the in-memory guard at that exact boundary so old profiles can return.
+    if (result.cycled) allSwipedRef.current.clear();
+
     const fresh = result.profiles
-      .filter(p => !allSwipedRef.current.has(p.id))
-      .map((p, i) => ensurePhoto(p, newPage * 15 + i));
+      .filter(p => !allSwipedRef.current.has(p.id) && p.photos?.some(photo => !!photo))
+      .map(p => ensurePhoto(p));
 
     console.log("[Discover] Fresh profiles:", fresh.length);
 
