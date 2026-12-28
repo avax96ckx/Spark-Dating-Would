@@ -9,17 +9,8 @@ import ProfileDetailSheet from "@/components/features/ProfileDetailSheet";
 import { COUNTRIES } from "@/constants/countries";
 import { toast } from "sonner";
 
-const PLACEHOLDER_PHOTOS = [
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&q=80",
-  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=400&q=80",
-  "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80",
-  "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&q=80",
-  "https://images.unsplash.com/photo-1488161628813-04466f872be2?w=400&q=80",
-];
-
-function getPhoto(p: Profile, idx: number): string {
-  return p.photos?.[0] || PLACEHOLDER_PHOTOS[idx % PLACEHOLDER_PHOTOS.length];
+function getPhoto(p: Profile): string {
+  return (p.photos || []).find(photo => typeof photo === "string" && photo.trim().length > 0) || "";
 }
 
 const MODES = [
@@ -207,7 +198,25 @@ export default function Nearby() {
                   {/* Tap on photo to open profile detail */}
                   <button className="w-full text-left" onClick={() => setDetailProfile(profile)}>
                     <div className="relative h-44">
-                      <img src={getPhoto(profile, idx)} alt={profile.name} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                      {getPhoto(profile) ? (
+                        <img
+                          src={getPhoto(profile)}
+                          alt={profile.name}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={e => {
+                            const image = e.currentTarget;
+                            image.style.display = "none";
+                            toast.error(`Picha ya ${profile.name} haipatikani. Angalia picha kwenye profile yake.`, { id: `photo-${profile.id}` });
+                          }}
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-slate-200 text-slate-500 text-3xl font-bold">
+                          {(profile.name || "?").slice(0, 1).toUpperCase()}
+                        </div>
+                      )}
                       <div className="gradient-card-overlay absolute inset-0" />
                       {profile.country && (
                         <div className="absolute top-2 left-2 bg-black/40 backdrop-blur-sm rounded-full px-1.5 py-0.5">
