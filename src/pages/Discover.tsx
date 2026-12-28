@@ -62,6 +62,8 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
   const initialLoadDone = useRef(false);
   const pageRef = useRef(0);
   const allSwipedRef = useRef<Set<string>>(new Set());
+  const profilesRef = useRef(profiles);
+  profilesRef.current = profiles;
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
 
@@ -94,7 +96,7 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
 
     console.log("[Discover] Loading page:", newPage, "filters:", JSON.stringify(newFilters));
 
-    const result = await fetchDiscoveryProfilesSafe(user.id, newFilters, newPage);
+    let result = await fetchDiscoveryProfilesSafe(user.id, newFilters, newPage);
 
     if (result.status === "error") {
       console.error("[Discover] Error:", result.message);
@@ -105,22 +107,26 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
       return;
     }
 
+    if (result.status === "empty" && allSwipedRef.current.size > 0) {
+      // The local swipe queue is exhausted: clear it and make one worldwide request.
+      allSwipedRef.current.clear();
+      pageRef.current = 0;
+      toast("🔄 Refreshing global matches near you & worldwide...", { duration: 1800 });
+      const worldwideFilters: DiscoveryFilters = {
+        ...newFilters,
+        discoveryMode: "worldwide",
+        country: "",
+        ageMin: 18,
+        ageMax: 99,
+        relationshipGoal: "",
+        language: "",
+        verifiedOnly: false,
+      };
+      result = await fetchDiscoveryProfilesSafe(user.id, worldwideFilters, 0);
+    }
+
     if (result.status === "empty") {
-      // Never clear a populated deck. If the local swipe queue is exhausted, recycle it.
-      if (allSwipedRef.current.size > 0) {
-        allSwipedRef.current.clear();
-        pageRef.current = 0;
-        toast("🔄 Refreshing global matches near you & worldwide...", { duration: 1800 });
-        loadingRef.current = false;
-        setLoadingMore(false);
-        loadProfiles({ ...newFilters, discoveryMode: "worldwide", country: "", ageMin: 18, ageMax: 99, relationshipGoal: "", language: "", verifiedOnly: false }, 0, false);
-        return;
-      }
-      if (profiles.length > 0) {
-        setLoadState("success");
-      } else {
-        setLoadState("empty");
-      }
+      setLoadState(profilesRef.current.length > 0 ? "success" : "empty");
       loadingRef.current = false;
       setLoadingMore(false);
       return;
@@ -160,7 +166,7 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     setLoadState(profilesToShow.length > 0 ? "success" : "empty");
     loadingRef.current = false;
     setLoadingMore(false);
-  }, [user, profiles.length]);
+  }, [user]);
 
   // Initial load
   useEffect(() => {
