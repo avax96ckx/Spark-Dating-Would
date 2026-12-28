@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Sliders, RefreshCw, AlertCircle, RotateCcw, X, Star, Heart, Zap } from "lucide-react";
+import { Sliders, RefreshCw, AlertCircle, RotateCcw, X, Star, Heart, Zap, Info } from "lucide-react";
 import SwipeCard from "@/components/features/SwipeCard";
 import MatchModal from "@/components/features/MatchModal";
 import FilterSheet from "@/components/features/FilterSheet";
@@ -118,6 +118,15 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
         }
         setProfiles([]);
         setLoadState("empty");
+      } else if (allSwipedRef.current.size > 0) {
+        // The unseen queue is exhausted: reset the cursor and request the recycled first page.
+        allSwipedRef.current.clear();
+        pageRef.current = 0;
+        toast("🔄 Refreshing global matches near you & worldwide...", { duration: 1800 });
+        loadingRef.current = false;
+        setLoadingMore(false);
+        loadProfiles(newFilters, 0, true);
+        return;
       } else {
         setLoadState(profiles.length > 0 ? "success" : "empty");
       }
