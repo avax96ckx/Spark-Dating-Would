@@ -54,12 +54,12 @@ export default function Nearby() {
     const result = await fetchDiscoveryProfilesSafe(user.id, filters, p, 24);
 
     if (result.status === "success") {
-      const withPhotos = result.profiles.map((pr, i) => ({
-        ...pr,
-        photos: pr.photos.length > 0 ? pr.photos : [PLACEHOLDER_PHOTOS[i % PLACEHOLDER_PHOTOS.length]],
-      }));
+      const withPhotos = result.profiles.filter(pr => pr.photos?.some(photo => !!photo));
       if (append) {
-        setProfiles(prev => [...prev, ...withPhotos]);
+        setProfiles(prev => {
+          const seen = new Set(prev.map(profile => profile.id));
+          return [...prev, ...withPhotos.filter(profile => !seen.has(profile.id))];
+        });
       } else {
         setProfiles(withPhotos);
       }
