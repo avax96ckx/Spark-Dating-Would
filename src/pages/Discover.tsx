@@ -74,9 +74,10 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
   }, [boostUntil]);
   useEffect(() => {
     if (!user) return;
-    supabase.from("user_profiles").select("photos, avatar_url").eq("id", user.id).maybeSingle().then(({ data }) => {
+    supabase.from("user_profiles").select("photos, avatar_url, boosted_until").eq("id", user.id).maybeSingle().then(({ data }) => {
       if (data?.photos?.[0]) setMyPhoto(data.photos[0]);
       else if (data?.avatar_url) setMyPhoto(data.avatar_url);
+      if (data?.boosted_until && new Date(data.boosted_until).getTime() > Date.now()) setBoostUntil(new Date(data.boosted_until).getTime());
     });
   }, [user]);
 
