@@ -130,9 +130,16 @@ export default function Discover({ onGoToMessages }: DiscoverProps) {
     // Clear the in-memory guard at that exact boundary so old profiles can return.
     if (result.cycled) { allSwipedRef.current.clear(); toast("🔄 Refreshing global matches near you & worldwide...", { duration: 1800 }); }
 
-    const fresh = result.profiles
+    let fresh = result.profiles
       .filter(p => !allSwipedRef.current.has(p.id) && p.photos?.some(photo => !!photo))
       .map(p => ensurePhoto(p));
+
+    // Database swipe writes may finish after the next fetch, so recycle the local deck too.
+    if (!fresh.length && allSwipedRef.current.size > 0 && result.profiles.length > 0) {
+      allSwipedRef.current.clear();
+      fresh = result.profiles.filter(p => p.photos?.some(photo => !!photo)).map(p => ensurePhoto(p));
+      toast("🔄 Refreshing global matches near you & worldwide...", { duration: 1800 });
+    }
 
     console.log("[Discover] Fresh profiles:", fresh.length);
 
